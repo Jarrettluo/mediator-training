@@ -1,0 +1,263 @@
+"""FastAPI 主入口 - WebSocket 端点 + REST API"""
+import asyncio
+import json
+import logging
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from backend.config import settings
+from backend.case_loader import CaseLoader, CaseConfig, RoundConfig
+from backend.session_manager import session_manager, SessionManager, Session
+from backend.audio_router import AudioRouter
+from backend.round_tracker import RoundTracker
+from backend.evaluator import EvaluatorAgent
+from backend.transcript_log import TranscriptLog, TranscriptEntry
+from backend.db import init_db, create_session_row
+
+logging.basicConfig(level=settings.log_level)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    logger.info("Application started")
+    yield
+
+
+app = FastAPI(title="调解员训练 API", version="2.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ============ REST API ============
+
+@app.get("/api/health")
+async def health():
+    return {"status": "ok"}
+
+
+@app.get("/api/cases")
+async def list_cases():
+    """列出所有可用剧本"""
+    loader = CaseLoader()
+    cases = loader.list_all()
+    return [
+        {
+            "case_id": c.case_id,
+            "title": c.title,
+            "summary": c.summary,
+            "difficulty": c.difficulty,
+            "difficulty_label": c.difficulty_label,
+            "estimated_minutes": c.estimated_minutes,
+            "tags": c.tags,
+            "npc_names": [p.name for p in c.npcs.values()],
+        }
+        for c in cases
+    ]
+
+
+@app.get("/api/cases/{case_id}")
+async def get_case(case_id: str):
+    """获取案例详情"""
+    loader = CaseLoader()
+    try:
+        c = loader.load(case_id)
+    except Exception as e:
+        raise HTTPException(404, str(e))
+    return {
+        "case_id": c.case_id,
+        "title": c.title,
+        "summary": c.summary,
+        "difficulty": c.difficulty,
+        "difficulty_label": c.difficulty_label,
+        "estimated_minutes": c.estimated_minutes,
+        "tags": c.tags,
+        "npcs": [
+            {
+                "npc_id": p.npc_id,
+                "name": p.name,
+                "display_name": p.display_name,
+                "role_label": p.role_label,
+                "voice": p.voice,
+                "avatar": p.avatar,
+            }
+            for p in c.npcs.values()
+        ],
+        "rounds": [{"id": r.id, "title": r.title} for r in c.rounds],
+    }
+
+
+class CreateSessionReq(BaseModel):
+    case_id: str
+
+
+@app.post("/api/sessions")
+async def create_session(req: CreateSessionReq):
+    """创建训练会话"""
+    loader = CaseLoader()
+    try:
+        case = loader.load(req.case_id)
+    except Exception as e:
+        raise HTTPException(404, str(e))
+    session_id = await session_manager.create(
+        case_config=case,
+        api_key=settings.dashscope_api_key,
+        ws_url=settings.ali_ws_url,
+    )
+    # 创建 session row in DB
+    create_session_row(session_id, req.case_id)
+    return {"session_id": session_id}
+
+
+# ============ WebSocket ============
+
+class ActiveSession:
+    """单个活跃 WebSocket 连接的会话上下文"""
+    def __init__(self, session: Session, log: TranscriptLog, router: AudioRouter,
+                 tracker: RoundTracker, evaluator: EvaluatorAgent):
+        self.session = session
+        self.log = log
+        self.router = router
+        self.tracker = tracker
+        self.evaluator = evaluator
+        self.npc_responses_done: dict[str, asyncio.Event] = {
+            npc_id: asyncio.Event() for npc_id in session.npc_sessions
+        }
+        # 把 NpcSession 的回调接过来
+        self._install_callbacks()
+
+    def _install_callbacks(self):
+        """把 NpcSession 的 on_audio/on_transcript/on_done 接到 ws 推送 + 后端处理"""
+        for npc_id, npc in self.session.npc_sessions.items():
+            npc.client._callbacks["on_audio_delta"] = lambda audio, _npc_id=npc_id: self._on_npc_audio(_npc_id, audio)
+            npc.client._callbacks["on_transcript"] = lambda role, text, _npc_id=npc_id: self._on_npc_transcript(_npc_id, role, text)
+            npc.client._callbacks["on_response_done"] = lambda _npc_id=npc_id: self._on_npc_response_done(_npc_id)
+
+    async def _on_npc_audio(self, npc_id: str, audio_b64: str):
+        if hasattr(self, "_ws_send"):
+            await self._ws_send({"type": "audio_chunk", "npc": npc_id, "data": audio_b64})
+
+    async def _on_npc_transcript(self, npc_id: str, role: str, text: str):
+        # 写入 transcript log
+        if role == "assistant":
+            role_label = npc_id
+        else:
+            role_label = "mediator"
+        self.log.append(TranscriptEntry(
+            round=self.tracker.current_round,
+            role=role_label,
+            text=text,
+            npc_id=npc_id,
+        ))
+        if hasattr(self, "_ws_send"):
+            await self._ws_send({
+                "type": "transcript", "role": role_label, "text": text, "round": self.tracker.current_round
+            })
+        # 检查 completion signals(NPC 发言时)
+        if role_label in ("consumer", "operator"):
+            self.tracker.update_with_transcript(role_label, text)
+
+    async def _on_npc_response_done(self, npc_id: str):
+        self.npc_responses_done[npc_id].set()
+
+
+@app.websocket("/ws/{session_id}")
+async def ws_endpoint(ws: WebSocket, session_id: str):
+    await ws.accept()
+    session = session_manager.get(session_id)
+    if not session:
+        await ws.send_json({"type": "error", "message": "session not found"})
+        await ws.close()
+        return
+
+    # 构建会话上下文
+    log = TranscriptLog(session_id)
+    router = AudioRouter(session.npc_sessions)
+    rounds = session.case_config.rounds or [RoundConfig(id=1, title="默认")]
+    tracker = RoundTracker(rounds)
+    evaluator = EvaluatorAgent(tracker, log)
+    ctx = ActiveSession(session, log, router, tracker, evaluator)
+
+    async def send_json(data):
+        await ws.send_json(data)
+    ctx._ws_send = send_json
+
+    # 推送 session_started
+    await ws.send_json({
+        "type": "session_started",
+        "session_id": session_id,
+        "case": {
+            "case_id": session.case_config.case_id,
+            "title": session.case_config.title,
+        },
+        "npcs": [
+            {
+                "npc_id": p.npc_id,
+                "name": p.name,
+                "display_name": p.display_name,
+                "role_label": p.role_label,
+                "voice": p.voice,
+                "avatar": p.avatar,
+            }
+            for p in session.case_config.npcs.values()
+            if not p.always_silent
+        ],
+    })
+
+    try:
+        while True:
+            raw = await ws.receive_text()
+            msg = json.loads(raw)
+            msg_type = msg.get("type")
+
+            if msg_type == "activate_npc":
+                npc_id = msg["npc"]
+                # 生成共享上下文摘要
+                summary = log.get_summary_for_npc(npc_id)
+                await router.set_active(npc_id, context_summary=summary)
+                await ws.send_json({"type": "npc_activated", "npc": npc_id})
+
+            elif msg_type == "audio_chunk":
+                import base64
+                audio_bytes = base64.b64decode(msg["data"])
+                await router.feed_mediator_audio(audio_bytes)
+
+            elif msg_type == "end_session":
+                await session_manager.end(session_id)
+                log.freeze(tracker.current_round)
+                await ws.send_json({"type": "session_ended"})
+                break
+
+            elif msg_type == "ping":
+                await ws.send_json({"type": "pong"})
+
+    except WebSocketDisconnect:
+        logger.info(f"WebSocket disconnected for {session_id}")
+    except Exception as e:
+        logger.exception(f"WebSocket error: {e}")
+
+
+# ============ 静态文件(前端) ============
+
+FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
+if FRONTEND_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "assets"), name="static")
+
+    @app.get("/")
+    async def index():
+        return FileResponse(FRONTEND_DIR / "index.html")
