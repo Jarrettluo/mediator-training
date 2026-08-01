@@ -1,0 +1,49 @@
+/* 设置页样式 */
+.settings {
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.settings__group {
+  background: var(--bg-card);
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+}
+
+.settings__group h3 {
+  font-size: var(--text-md);
+  font-weight: 600;
+  margin-bottom: var(--space-sm);
+}
+
+.settings__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-sm) 0;
+  border-top: 1px solid #f3f4f6;
+  font-size: var(--text-sm);
+}
+
+.settings__item:first-of-type { border-top: none; }
+
+.settings__label { color: var(--text-secondary); }
+
+.settings__value { color: var(--text-primary); font-weight: 500; }
+
+.settings__btn {
+  padding: 6px 12px;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.settings__btn--danger { background: var(--color-mic); }
+
+.settings__btn:active { opacity: 0.8; }
