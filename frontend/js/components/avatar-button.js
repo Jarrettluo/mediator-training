@@ -19,7 +19,7 @@ export class AvatarButton {
   _getInner() {
     const initial = (this.npc.role_label || this.npc.name || "?").charAt(0);
     const avatarHtml = this.npc.avatar
-      ? `<img src="./assets/avatars/${this.npc.avatar.split("/").pop()}" alt="">`
+      ? `<img src="./assets/avatars/${this.npc.avatar.split("/").pop()}" alt="" onerror="this.outerHTML='<div class=\\'avatar-btn__placeholder\\'>${initial}</div>'">`
       : `<div class="avatar-btn__placeholder">${initial}</div>`;
     return `
       <div class="avatar-btn__circle">${avatarHtml}</div>

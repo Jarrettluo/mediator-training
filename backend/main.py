@@ -272,13 +272,23 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
 
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
 if FRONTEND_DIR.is_dir():
+    # 静态资源 (assets 含图标/头像)
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "assets"), name="static")
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIR / "assets"), name="assets")
     app.mount("/css", StaticFiles(directory=FRONTEND_DIR / "css"), name="css")
     app.mount("/js", StaticFiles(directory=FRONTEND_DIR / "js"), name="js")
 
     @app.get("/")
     async def index():
         return FileResponse(FRONTEND_DIR / "index.html")
+
+    @app.get("/manifest.json")
+    async def manifest():
+        return FileResponse(FRONTEND_DIR / "manifest.json")
+
+    @app.get("/service-worker.js")
+    async def sw():
+        return FileResponse(FRONTEND_DIR / "service-worker.js", media_type="application/javascript")
 
     @app.get("/session.html")
     async def session_page():
