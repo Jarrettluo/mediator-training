@@ -3,22 +3,20 @@ import asyncio
 import pytest
 from backend.transcript_log import TranscriptLog, TranscriptEntry
 from backend.db import init_db, reset_db, create_session_row, get_session, get_session_transcript
+from backend.config import settings
 
 
 @pytest.fixture(autouse=True)
 def setup_db(tmp_path, monkeypatch):
-    """每个测试前重置 DB"""
-    db_path = tmp_path / "test.db"
-    monkeypatch.setenv("SQLITE_PATH", str(db_path))
-    # reset_db 使用 settings 中的路径, 需要让 settings 重新读取
-    from importlib import reload
-    from backend import config
-    reload(config)
-    from backend import db
-    reload(db)
+    """每个测试前重置 DB (直接修改 settings 而非 reload 模块)"""
+    db_path = str(tmp_path / "test.db")
+    # 直接覆盖 settings 实例的 sqlite_path
+    settings.sqlite_path = db_path
     reset_db()
     init_db()
     yield
+    # 恢复 (settings 是单例, 不恢复会污染其他测试)
+    settings.sqlite_path = "./data/mediation.db"
 
 
 def make_entry(round_num, role, text, npc_id=None):

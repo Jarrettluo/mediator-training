@@ -21,6 +21,7 @@ from backend.round_tracker import RoundTracker
 from backend.evaluator import EvaluatorAgent
 from backend.transcript_log import TranscriptLog, TranscriptEntry
 from backend.db import init_db, create_session_row
+from backend.history_store import list_all as list_history, get as get_history
 
 logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger(__name__)
@@ -122,6 +123,21 @@ async def create_session(req: CreateSessionReq):
     # 创建 session row in DB
     create_session_row(session_id, req.case_id)
     return {"session_id": session_id}
+
+
+@app.get("/api/history")
+async def api_list_history(limit: int = 50):
+    """列出训练历史"""
+    return list_history(limit)
+
+
+@app.get("/api/history/{session_id}")
+async def api_get_history(session_id: str):
+    """获取单条历史详情"""
+    detail = get_history(session_id)
+    if not detail:
+        raise HTTPException(404, "not found")
+    return detail
 
 
 # ============ WebSocket ============

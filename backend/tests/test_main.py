@@ -33,8 +33,9 @@ def sample_case_config():
 @pytest.fixture(autouse=True)
 def mock_session_manager(sample_case_config, mock_settings, tmp_path, monkeypatch):
     """注入 mock SessionManager (同时替换 main 模块引用)"""
-    # 确保 DB 已初始化,避免 create_session_row 失败
-    from backend.db import init_db
+    # 重置并初始化 DB,避免测试间数据污染
+    from backend.db import init_db, reset_db
+    reset_db()
     init_db()
 
     mock_sm = MagicMock()
