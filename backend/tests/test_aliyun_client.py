@@ -1,0 +1,127 @@
+"""测试 AliyunClient"""
+import asyncio
+import json
+import pytest
+from unittest.mock import AsyncMock, MagicMock, patch
+from backend.aliyun_client import AliyunClient, AliyunClientError
+
+
+@pytest.fixture
+def mock_websocket():
+    """Mock Qwen WebSocket"""
+    ws = AsyncMock()
+    ws.send = AsyncMock()
+    ws.recv = AsyncMock()
+    ws.close = AsyncMock()
+    return ws
+
+
+@pytest.mark.asyncio
+async def test_connect_sends_session_update(mock_websocket, mock_settings):
+    """连接时应发送 session.update 配置"""
+    client = AliyunClient(
+        api_key="sk-test",
+        ws_url="wss://test.example.com/realtime?model=test",
+        voice="voice-1",
+        system_prompt="你是测试NPC",
+        turn_detection="server_vad",
+    )
+
+    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
+        await client.connect(on_audio_delta=AsyncMock(), on_transcript=AsyncMock(), on_response_done=AsyncMock())
+
+    # 验证 session.update 已发送
+    assert mock_websocket.send.call_count >= 1
+    sent = json.loads(mock_websocket.send.call_args_list[0].args[0])
+    assert sent["type"] == "session.update"
+    assert sent["session"]["voice"] == "voice-1"
+    assert "你是测试NPC" in sent["session"]["system_prompt"]
+    assert sent["session"]["turn_detection"]["type"] == "server_vad"
+
+
+@pytest.mark.asyncio
+async def test_send_audio_calls_append(mock_websocket, mock_settings):
+    """send_audio 应发送 input_audio_buffer.append"""
+    client = AliyunClient(
+        api_key="sk-test",
+        ws_url="wss://test.example.com/realtime?model=test",
+        voice="voice-1",
+        system_prompt="test",
+    )
+    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
+        await client.connect(on_audio_delta=AsyncMock(), on_transcript=AsyncMock(), on_response_done=AsyncMock())
+    mock_websocket.send.reset_mock()
+
+    audio_bytes = b"\x00\x01" * 100
+    await client.send_audio(audio_bytes)
+
+    sent = json.loads(mock_websocket.send.call_args.args[0])
+    assert sent["type"] == "input_audio_buffer.append"
+    assert "audio" in sent  # base64 编码
+
+
+@pytest.mark.asyncio
+async def test_inject_context_sends_conversation_item(mock_websocket, mock_settings):
+    """inject_context 应发送 conversation.item.create + response.create"""
+    client = AliyunClient(
+        api_key="sk-test",
+        ws_url="wss://test.example.com/realtime?model=test",
+        voice="voice-1",
+        system_prompt="test",
+    )
+    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
+        await client.connect(on_audio_delta=AsyncMock(), on_transcript=AsyncMock(), on_response_done=AsyncMock())
+    mock_websocket.send.reset_mock()
+
+    await client.inject_context("消费者说: 我要退费")
+
+    sent_messages = [json.loads(c.args[0])["type"] for c in mock_websocket.send.call_args_list]
+    assert "conversation.item.create" in sent_messages
+    assert "response.create" in sent_messages
+
+
+@pytest.mark.asyncio
+async def test_close_calls_websocket_close(mock_websocket, mock_settings):
+    """close 应关闭 WebSocket"""
+    client = AliyunClient(
+        api_key="sk-test",
+        ws_url="wss://test.example.com/realtime?model=test",
+        voice="voice-1",
+        system_prompt="test",
+    )
+    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
+        await client.connect(on_audio_delta=AsyncMock(), on_transcript=AsyncMock(), on_response_done=AsyncMock())
+    await client.close()
+    mock_websocket.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_response_done_callback_fires(mock_websocket, mock_settings):
+    """收到 response.done 事件时应触发 on_response_done 回调"""
+    on_response_done = AsyncMock()
+    on_transcript = AsyncMock()
+    on_audio = AsyncMock()
+
+    client = AliyunClient(
+        api_key="sk-test",
+        ws_url="wss://test.example.com/realtime?model=test",
+        voice="voice-1",
+        system_prompt="test",
+    )
+
+    # 让 recv 在第一次返回 session.created, 第二次返回 response.done
+    mock_websocket.recv.side_effect = [
+        json.dumps({"type": "session.created"}),
+        json.dumps({"type": "response.done"}),
+    ]
+
+    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
+        await client.connect(
+            on_audio_delta=on_audio,
+            on_transcript=on_transcript,
+            on_response_done=on_response_done,
+        )
+        # 手动触发一次 recv 循环
+        await client._recv_once()
+
+    on_response_done.assert_awaited_once()

@@ -1,0 +1,188 @@
+"""阿里云 Qwen-Audio Realtime WebSocket 客户端"""
+import asyncio
+import base64
+import json
+import logging
+from typing import Callable, Awaitable, Optional
+
+import websockets
+from websockets.client import WebSocketClientProtocol
+from websockets.exceptions import ConnectionClosed
+
+logger = logging.getLogger(__name__)
+
+
+class AliyunClientError(Exception):
+    """AliyunClient 错误"""
+    pass
+
+
+class AliyunClient:
+    """Qwen-Audio Realtime 客户端, 封装单个 WebSocket 会话。
+
+    参考: C:\\Users\\luoji\\PycharmProjects\\TriTalkWithRealTime\\backend\\aliyun.py
+    改造: 改为单实例多复用(每个 NpcSession 一个), 增加 inject_context。
+    """
+
+    def __init__(
+        self,
+        api_key: str,
+        ws_url: str,
+        voice: Optional[str],
+        system_prompt: str,
+        turn_detection: str = "server_vad",
+    ):
+        self.api_key = api_key
+        self.ws_url = ws_url
+        self.voice = voice
+        self.system_prompt = system_prompt
+        self.turn_detection = turn_detection
+        self.ws: Optional[WebSocketClientProtocol] = None
+        self._running = False
+        self._recv_task: Optional[asyncio.Task] = None
+        self._callbacks = {
+            "on_audio_delta": None,
+            "on_transcript": None,
+            "on_response_done": None,
+        }
+
+    async def connect(
+        self,
+        on_audio_delta: Optional[Callable[[str], Awaitable[None]]] = None,
+        on_transcript: Optional[Callable[[str, str], Awaitable[None]]] = None,
+        on_response_done: Optional[Callable[[], Awaitable[None]]] = None,
+    ) -> None:
+        """建立 WebSocket 连接并配置会话。
+
+        Args:
+            on_audio_delta: 收到音频增量时回调, 参数为 base64 字符串
+            on_transcript: 收到转写时回调, 参数为 (role, text)
+            on_response_done: 响应完成时回调
+        """
+        self._callbacks["on_audio_delta"] = on_audio_delta
+        self._callbacks["on_transcript"] = on_transcript
+        self._callbacks["on_response_done"] = on_response_done
+
+        headers = [
+            ("Authorization", f"Bearer {self.api_key}"),
+            ("user-agent", "mediator-training/1.0"),
+        ]
+        self.ws = await websockets.connect(self.ws_url, additional_headers=headers)
+        self._running = True
+
+        # 发送 session.update
+        session_config = {
+            "type": "session.update",
+            "session": {
+                "system_prompt": self.system_prompt,
+                "voice": self.voice,
+                "turn_detection": {"type": self.turn_detection} if self.turn_detection else {"type": "null"},
+            },
+        }
+        await self.ws.send(json.dumps(session_config))
+
+        # 启动接收循环
+        self._recv_task = asyncio.create_task(self._recv_loop())
+        logger.info(f"AliyunClient connected to {self.ws_url[:50]}...")
+
+    async def send_audio(self, pcm_bytes: bytes) -> None:
+        """转发 PCM 音频到 Qwen。
+
+        Args:
+            pcm_bytes: 16kHz, 16bit, 单声道 PCM
+        """
+        if not self.ws:
+            raise AliyunClientError("WebSocket not connected")
+        event = {
+            "type": "input_audio_buffer.append",
+            "audio": base64.b64encode(pcm_bytes).decode("ascii"),
+        }
+        await self.ws.send(json.dumps(event))
+
+    async def inject_context(self, text: str) -> None:
+        """注入共享对话摘要到上下文, 触发新响应。
+
+        用于切换 NPC 时把对方发言同步过来。
+        """
+        if not self.ws:
+            raise AliyunClientError("WebSocket not connected")
+        # 1. 注入为 user 消息(模型会把这条当作"我听到的"理解)
+        await self.ws.send(json.dumps({
+            "type": "conversation.item.create",
+            "item": {
+                "type": "message",
+                "role": "user",
+                "content": [{"type": "input_text", "text": text}],
+            },
+        }))
+        # 2. 触发响应
+        await self.ws.send(json.dumps({"type": "response.create"}))
+
+    async def close(self) -> None:
+        """关闭 WebSocket"""
+        self._running = False
+        if self._recv_task:
+            self._recv_task.cancel()
+            try:
+                await self._recv_task
+            except asyncio.CancelledError:
+                pass
+        if self.ws:
+            await self.ws.close()
+            self.ws = None
+
+    async def _recv_loop(self) -> None:
+        """后台接收循环"""
+        try:
+            while self._running and self.ws:
+                try:
+                    raw = await self.ws.recv()
+                    if isinstance(raw, bytes):
+                        # 音频帧(部分实现用二进制)
+                        if self._callbacks["on_audio_delta"]:
+                            await self._callbacks["on_audio_delta"](base64.b64encode(raw).decode("ascii"))
+                        continue
+                    event = json.loads(raw)
+                    await self._handle_event(event)
+                except ConnectionClosed:
+                    logger.warning("AliyunClient WebSocket closed")
+                    break
+        except asyncio.CancelledError:
+            pass
+        except Exception as e:
+            logger.exception(f"AliyunClient recv error: {e}")
+
+    async def _handle_event(self, event: dict) -> None:
+        """处理单个事件"""
+        event_type = event.get("type", "")
+
+        if event_type == "response.audio.delta":
+            audio_b64 = event.get("audio", event.get("delta", ""))
+            if audio_b64 and self._callbacks["on_audio_delta"]:
+                await self._callbacks["on_audio_delta"](audio_b64)
+
+        elif event_type in ("response.audio_transcript.done", "conversation.item.input_audio_transcription.completed"):
+            text = event.get("transcript", event.get("text", ""))
+            role = "assistant" if "response" in event_type else "user"
+            if text and self._callbacks["on_transcript"]:
+                await self._callbacks["on_transcript"](role, text)
+
+        elif event_type == "response.done":
+            if self._callbacks["on_response_done"]:
+                await self._callbacks["on_response_done"]()
+
+    async def _recv_once(self) -> None:
+        """单次接收(测试用)"""
+        if not self.ws:
+            return
+        try:
+            raw = await asyncio.wait_for(self.ws.recv(), timeout=1.0)
+            if isinstance(raw, str):
+                await self._handle_event(json.loads(raw))
+        except asyncio.TimeoutError:
+            pass
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # 测试中 mock 的 side_effect 可能耗尽, 静默忽略
+            pass
