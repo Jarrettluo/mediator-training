@@ -27,11 +27,9 @@ Thumbs.db
 .superpowers/brainstorm/
 .claude/
 
-# 现有未触及内容 (作为参考归档保留,但后续不再迭代)
-file-manager-template/
-阿里云 实时语音参考方案/
+# v1 旧原型参考 (保留但不迭代)
 mediation-training/
 frontend/prototype/
-frontend/prototype.zip
-mediation-training.zip
-file-manager-template.zip
+
+# 二进制文档 (剧本原始 .docx 不进 git)
+*.docx

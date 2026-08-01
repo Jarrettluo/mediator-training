@@ -78,14 +78,13 @@ class SessionManager:
         return self._sessions.get(session_id)
 
     async def end(self, session_id: str) -> None:
-        """结束会话, 关闭所有 NpcSession"""
-        session = self._sessions.get(session_id)
+        """结束会话, 关闭所有 NpcSession (幂等)"""
+        session = self._sessions.pop(session_id, None)
         if not session:
             return
         session.ended_at = time.time()
         for npc in session.npc_sessions.values():
             await npc.close()
-        del self._sessions[session_id]
         logger.info(f"Session {session_id} ended")
 
     def list_active(self) -> list[str]:

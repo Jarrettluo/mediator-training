@@ -67,7 +67,7 @@ class AliyunClient:
             ("Authorization", f"Bearer {self.api_key}"),
             ("user-agent", "mediator-training/1.0"),
         ]
-        self.ws = await websockets.connect(self.ws_url, additional_headers=headers)
+        self.ws = await websockets.connect(self.ws_url, extra_headers=headers)
         self._running = True
 
         # 发送 session.update
