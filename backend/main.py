@@ -273,7 +273,25 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
 FRONTEND_DIR = Path(__file__).parent.parent / "frontend"
 if FRONTEND_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR / "assets"), name="static")
+    app.mount("/css", StaticFiles(directory=FRONTEND_DIR / "css"), name="css")
+    app.mount("/js", StaticFiles(directory=FRONTEND_DIR / "js"), name="js")
 
     @app.get("/")
     async def index():
         return FileResponse(FRONTEND_DIR / "index.html")
+
+    @app.get("/session.html")
+    async def session_page():
+        return FileResponse(FRONTEND_DIR / "session.html")
+
+    @app.get("/history.html")
+    async def history_page():
+        return FileResponse(FRONTEND_DIR / "history.html")
+
+    @app.get("/history-detail.html")
+    async def history_detail_page():
+        return FileResponse(FRONTEND_DIR / "history-detail.html")
+
+    @app.get("/settings.html")
+    async def settings_page():
+        return FileResponse(FRONTEND_DIR / "settings.html")
