@@ -1,0 +1,23 @@
+# Ephemeral / session state
+.superpowers/brainstorm/
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (will be active during development)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+.env
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
