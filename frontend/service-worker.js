@@ -1,0 +1,51 @@
+// 简易 PWA Service Worker - 缓存首屏资源
+const CACHE_VERSION = "mediator-training-v2-001";
+const PRECACHE_URLS = [
+  "./",
+  "./index.html",
+  "./session.html",
+  "./history.html",
+  "./history-detail.html",
+  "./settings.html",
+  "./manifest.json",
+  "./css/theme.css",
+  "./css/components.css",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_URLS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+
+  // WebSocket 和 API 请求不走缓存
+  if (url.protocol === "ws:" || url.protocol === "wss:" || url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // 网络优先, 失败时回退到缓存
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        // 成功:克隆到缓存
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_VERSION).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request))
+  );
+});
