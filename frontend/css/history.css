@@ -1,0 +1,108 @@
+/* 历史页样式 */
+.history-list {
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.history-item {
+  background: var(--bg-card);
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  cursor: pointer;
+  transition: all 150ms ease-out;
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+
+.history-item:hover { box-shadow: var(--shadow-md); }
+
+.history-item__title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.history-item__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+.history-item__status {
+  padding: 2px 8px;
+  background: #dcfce7;
+  color: #15803d;
+  border-radius: var(--radius-full);
+}
+
+.history-detail {
+  padding: var(--space-md);
+}
+
+.history-detail__back {
+  display: inline-block;
+  margin-bottom: var(--space-md);
+  color: var(--color-primary);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.history-detail__header {
+  background: var(--bg-card);
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.history-detail__title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  margin-bottom: var(--space-sm);
+}
+
+.history-detail__meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px var(--space-sm);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.history-detail__meta-label { font-weight: 500; }
+
+.history-detail__transcript {
+  background: var(--bg-card);
+  border: 1px solid #e5e7eb;
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+}
+
+.history-detail__transcript h2 {
+  font-size: var(--text-md);
+  margin-bottom: var(--space-sm);
+}
+
+.transcript-detail-entry {
+  padding: var(--space-sm);
+  border-left: 3px solid #e5e7eb;
+  margin-bottom: var(--space-sm);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.transcript-detail-entry--mediator { border-color: var(--color-primary); background: #eff6ff; }
+.transcript-detail-entry--consumer { border-color: var(--color-consumer); background: #f0fdf4; }
+.transcript-detail-entry--operator { border-color: var(--color-operator); background: #fff7ed; }
+
+.transcript-detail-entry__meta {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
