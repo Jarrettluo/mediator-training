@@ -1,0 +1,50 @@
+{
+  "rounds": [
+    {
+      "id": 1,
+      "title": "开场导入与案情事实核查",
+      "mediator_goal": "调解员开场声明,请双方确认身份与基本事实",
+      "expected_actions": [
+        "调解员开场(身份、依据、原则)",
+        "请消费者陈述诉求",
+        "请经营者确认事实"
+      ],
+      "completion_signals": [
+        "双方确认基本事实",
+        "调解员归纳争议焦点"
+      ],
+      "evaluator_rules": [
+        {
+          "id": "r1_no_opening",
+          "trigger": "mediator_first_utterance",
+          "condition": "not_contains_any(['调解员', '我是本次调解', '依据'])",
+          "severity": "warn",
+          "message": "提示: 应先做调解员开场声明,告知身份和调解依据"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "法律关系梳理与权利义务确认",
+      "mediator_goal": "释明合同解除权与预付费退费义务",
+      "expected_actions": [
+        "释明民法典563条合同解除权",
+        "释明消费者权益保护法53条",
+        "询问经营者对合同解除的认可"
+      ],
+      "completion_signals": [
+        "已释明563条",
+        "经营者认可合同解除"
+      ],
+      "evaluator_rules": [
+        {
+          "id": "r2_article_563",
+          "trigger": "on_npc_response",
+          "condition": "mediator_just_quoted_article_563",
+          "severity": "info",
+          "message": "✓ 已释明563条,继续"
+        }
+      ]
+    }
+  ]
+}
