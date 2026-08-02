@@ -282,6 +282,10 @@ if FRONTEND_DIR.is_dir():
     async def index():
         return FileResponse(FRONTEND_DIR / "index.html")
 
+    @app.get("/index.html")
+    async def index_page():
+        return FileResponse(FRONTEND_DIR / "index.html")
+
     @app.get("/manifest.json")
     async def manifest():
         return FileResponse(FRONTEND_DIR / "manifest.json")
