@@ -14,8 +14,14 @@ class Settings(BaseSettings):
     # 日志
     log_level: str = "INFO"
 
-    # CORS
-    cors_origins: str = "http://localhost:5173"
+    # CORS (逗号分隔;同时支持 HTTP :8000 开发 与 HTTPS :8443 手机/局域网)
+    cors_origins: str = (
+        "http://localhost:5173,"
+        "http://localhost:8000,"
+        "http://127.0.0.1:8000,"
+        "https://localhost:8443,"
+        "https://127.0.0.1:8443"
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

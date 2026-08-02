@@ -33,3 +33,7 @@ frontend/prototype/
 
 # 二进制文档 (剧本原始 .docx 不进 git)
 *.docx
+
+# 自签名 HTTPS 证书 (本机生成,不入库)
+backend/certs/server.crt
+backend/certs/server.key

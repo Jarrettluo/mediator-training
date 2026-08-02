@@ -26,16 +26,23 @@ export class PTTButton {
     const start = (e) => {
       e.preventDefault();
       if (this.recording) return;
+      // 先变视觉,再调 onStart;如果 onStart 失败(权限拒绝),catch 会调 stop()
       this.recording = true;
       this.element.classList.add("ptt-btn--recording");
-      this.element.querySelector(".ptt-btn__label").textContent = "松开结束";
-      this.element.setAttribute("aria-label", "正在录音，松开结束");
+      this._setLabel("松开结束", "正在录音，松开结束");
       if (navigator.vibrate) navigator.vibrate(50);
-      this.onStart && this.onStart();
+      try {
+        const result = this.onStart && this.onStart();
+        if (result && typeof result.catch === "function") {
+          result.catch(() => this.stop());
+        }
+      } catch {
+        this.stop();
+      }
       this._timer = setTimeout(() => this.stop(), this.autoStopMs);
     };
     const stop = (e) => {
-      e.preventDefault();
+      if (e) e.preventDefault();
       if (!this.recording) return;
       this.stop();
     };
@@ -44,14 +51,21 @@ export class PTTButton {
     this.element.addEventListener("touchend", stop, { passive: false });
     this.element.addEventListener("mouseup", stop);
     this.element.addEventListener("mouseleave", stop);
+    // 点击/双击不应误触
+    this.element.addEventListener("click", (e) => e.preventDefault());
+  }
+
+  _setLabel(text, ariaLabel) {
+    const $label = this.element.querySelector(".ptt-btn__label");
+    if ($label) $label.textContent = text;
+    this.element.setAttribute("aria-label", ariaLabel);
   }
 
   stop() {
     if (!this.recording) return;
     this.recording = false;
     this.element.classList.remove("ptt-btn--recording");
-    this.element.querySelector(".ptt-btn__label").textContent = "按住说话";
-    this.element.setAttribute("aria-label", "按住说话");
+    this._setLabel("按住说话", "按住说话");
     if (this._timer) {
       clearTimeout(this._timer);
       this._timer = null;

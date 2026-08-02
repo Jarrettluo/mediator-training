@@ -27,6 +27,23 @@ logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger(__name__)
 
 
+async def _safe_end(session_id: str, sm: SessionManager) -> None:
+    """异步关闭 NPCs,带超时。失败也不影响客户端(已收到 session_ended)。"""
+    try:
+        await asyncio.wait_for(sm.end(session_id), timeout=4.0)
+    except asyncio.TimeoutError:
+        logger.warning(f"Session {session_id} end() timed out, forcing close")
+        session = sm._sessions.pop(session_id, None)
+        if session:
+            for npc in session.npc_sessions.values():
+                try:
+                    await asyncio.wait_for(npc.close(), timeout=1.5)
+                except Exception:
+                    pass
+    except Exception as e:
+        logger.exception(f"Session {session_id} end() error: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -254,9 +271,11 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 await router.feed_mediator_audio(audio_bytes)
 
             elif msg_type == "end_session":
-                await session_manager.end(session_id)
+                # 先确认告诉客户端"已结束",再异步清理 NPCs,避免 Aliyun 关闭
+                # 卡住导致用户觉得结束按钮没反应。
                 log.freeze(tracker.current_round)
                 await ws.send_json({"type": "session_ended"})
+                asyncio.create_task(_safe_end(session_id, session_manager))
                 break
 
             elif msg_type == "ping":
