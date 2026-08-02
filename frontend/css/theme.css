@@ -1,51 +1,55 @@
-/* 全局主题变量 */
+/* 全局浅色主题 - 专业调解训练界面 */
 :root {
-  /* 主色 */
-  --color-primary: #1e3a8a;        /* 深蓝 - 调解员/激活 */
-  --color-consumer: #16a34a;       /* 绿 - 消费者 */
-  --color-operator: #ea580c;       /* 橙 - 经营者 */
-  --color-evaluator: #6b7280;      /* 灰 - 评委 */
-  --color-mic: #dc2626;            /* 红 - mic 按钮 */
-  --color-warning: #f59e0b;        /* 黄 - 提示 */
+  --color-primary: #1d4ed8;
+  --color-primary-bright: #2563eb;
+  --color-primary-soft: #e0ecff;
+  --color-consumer: #0f766e;
+  --color-consumer-soft: #d1fae5;
+  --color-operator: #c2410c;
+  --color-operator-soft: #ffedd5;
+  --color-evaluator: #6d28d9;
+  --color-evaluator-soft: #ede9fe;
+  --color-mic: #dc2626;
+  --color-mic-soft: #fee2e2;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
 
-  /* 背景 */
-  --bg-primary: #f9fafb;
+  --bg-primary: #f5f7fb;
+  --bg-secondary: #eef2f8;
   --bg-card: #ffffff;
-  --bg-overlay: rgba(0, 0, 0, 0.5);
+  --bg-elevated: #ffffff;
+  --bg-overlay: rgba(15, 23, 42, 0.45);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
 
-  /* 文字 */
-  --text-primary: #111827;
-  --text-secondary: #6b7280;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
   --text-on-primary: #ffffff;
 
-  /* 间距 */
+  --shadow-sm: 0 6px 18px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 16px 36px rgba(15, 23, 42, 0.1);
+  --shadow-glow: 0 0 22px rgba(37, 99, 235, 0.22);
+
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 32px;
 
-  /* 圆角 */
-  --radius-sm: 6px;
-  --radius-md: 12px;
-  --radius-lg: 24px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
   --radius-full: 9999px;
 
-  /* 阴影 */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
-  --shadow-glow: 0 0 16px rgba(30, 58, 138, 0.4);
-
-  /* 字号 */
   --text-xs: 11px;
   --text-sm: 13px;
   --text-md: 15px;
-  --text-lg: 18px;
-  --text-xl: 24px;
+  --text-lg: 19px;
+  --text-xl: 28px;
 
-  /* 头像尺寸 */
-  --avatar-size: 90px;
-  --mic-size: 80px;
+  --avatar-size: 88px;
+  --mic-size: 76px;
 }
 
 * {
@@ -55,20 +59,36 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-html, body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-               "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+html,
+body {
+  min-height: 100%;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   font-size: var(--text-md);
   color: var(--text-primary);
   background: var(--bg-primary);
-  min-height: 100vh;
   overflow-x: hidden;
 }
 
 body {
-  max-width: 480px;
+  max-width: 560px;
+  min-height: 100vh;
   margin: 0 auto;
   position: relative;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.06), transparent 36%),
+    radial-gradient(circle at 90% 38%, rgba(109, 40, 217, 0.05), transparent 32%),
+    var(--bg-primary);
+}
+
+#app {
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+a {
+  color: inherit;
 }
 
 button {
@@ -77,4 +97,14 @@ button {
   background: none;
   cursor: pointer;
   color: inherit;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgba(37, 99, 235, 0.18);
 }

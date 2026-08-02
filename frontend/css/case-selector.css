@@ -1,89 +1,152 @@
 /* 案例选择页样式 */
+.home-content {
+  padding: 26px var(--space-md) 40px;
+}
+
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 22px;
+  margin-bottom: 30px;
+  color: var(--text-on-primary);
+  background: linear-gradient(135deg, #2563eb 0%, #6d28d9 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.home-hero::after {
+  content: "";
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  right: -90px;
+  top: -110px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.home-hero__eyebrow {
+  position: relative;
+  z-index: 1;
+  color: #dbeafe;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.home-hero__title {
+  position: relative;
+  z-index: 1;
+  max-width: 360px;
+  margin-top: 10px;
+  font-size: clamp(25px, 7vw, 32px);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.home-hero__summary {
+  position: relative;
+  z-index: 1;
+  max-width: 360px;
+  margin-top: 12px;
+  color: #dbeafe;
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+
 .case-list {
-  padding: var(--space-md);
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: 12px;
 }
 
 .case-card {
-  background: var(--bg-card);
-  border: 1px solid #e5e7eb;
-  border-radius: var(--radius-md);
-  padding: var(--space-md);
-  cursor: pointer;
-  transition: all 150ms ease-out;
-  text-decoration: none;
-  color: inherit;
   display: block;
+  padding: 18px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: 180ms ease;
 }
 
 .case-card:hover {
+  border-color: rgba(37, 99, 235, 0.32);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
 }
 
-.case-card:active {
-  transform: translateY(0);
-}
+.case-card:active { transform: translateY(0); }
 
 .case-card__header {
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-sm);
-  margin-bottom: var(--space-sm);
+  margin-bottom: 10px;
 }
 
 .case-card__title {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--text-primary);
   flex: 1;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .case-card__difficulty {
-  font-size: var(--text-xs);
-  padding: 2px 8px;
-  background: #dbeafe;
+  padding: 4px 8px;
   color: var(--color-primary);
+  background: var(--color-primary-soft);
   border-radius: var(--radius-full);
+  font-size: 10px;
   white-space: nowrap;
 }
 
 .case-card__difficulty--beginner {
-  background: #dcfce7;
-  color: #15803d;
+  color: var(--color-consumer);
+  background: var(--color-consumer-soft);
 }
 
 .case-card__difficulty--advanced {
-  background: #fee2e2;
-  color: #b91c1c;
+  color: var(--color-mic);
+  background: var(--color-mic-soft);
 }
 
 .case-card__summary {
-  font-size: var(--text-sm);
+  margin-bottom: 14px;
   color: var(--text-secondary);
-  line-height: 1.5;
-  margin-bottom: var(--space-sm);
+  font-size: var(--text-sm);
+  line-height: 1.65;
 }
 
 .case-card__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
+  gap: 6px;
+  color: var(--text-muted);
   font-size: var(--text-xs);
-  color: var(--text-secondary);
 }
 
+.case-card__meta-item,
 .case-card__tag {
-  background: #f3f4f6;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
 }
 
 .case-card__npcs {
-  margin-top: var(--space-sm);
-  font-size: var(--text-xs);
+  margin-top: 12px;
+  padding-top: 12px;
   color: var(--text-secondary);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
+}
+
+.case-card__npcs i {
+  margin-right: 5px;
+  color: var(--color-primary);
 }

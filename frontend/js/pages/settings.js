@@ -1,16 +1,16 @@
-// 设置页 - API key 检查、缓存清理、版本
+// 设置页 - API 状态、缓存清理、版本信息
 const $app = document.getElementById("app");
 
 function renderShell() {
   return `
     <div class="top-bar">
-      <div class="top-bar__title">⚙ 设置</div>
+      <div class="top-bar__title"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>设置</span></div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./index.html">返回</a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页"><i class="fa-solid fa-house" aria-hidden="true"></i><span>首页</span></a>
       </div>
     </div>
-    <div class="settings">
-      <div class="settings__group">
+    <main class="settings">
+      <section class="settings__group">
         <h3>服务状态</h3>
         <div class="settings__item">
           <span class="settings__label">后端 API</span>
@@ -18,70 +18,68 @@ function renderShell() {
         </div>
         <div class="settings__item">
           <span class="settings__label">API Key</span>
-          <span class="settings__value" id="api-key-status">-</span>
+          <span class="settings__value" id="api-key-status">检查中...</span>
         </div>
-      </div>
-      <div class="settings__group">
+      </section>
+      <section class="settings__group">
         <h3>本地缓存</h3>
         <div class="settings__item">
           <span class="settings__label">Service Worker 缓存</span>
-          <button class="settings__btn settings__btn--danger" id="clear-cache">清空</button>
+          <button class="settings__btn settings__btn--danger" id="clear-cache" type="button">清空缓存</button>
         </div>
-      </div>
-      <div class="settings__group">
-        <h3>关于</h3>
+      </section>
+      <section class="settings__group">
+        <h3>关于应用</h3>
         <div class="settings__item">
           <span class="settings__label">版本</span>
-          <span class="settings__value">2.0.0 (MVP)</span>
+          <span class="settings__value">2.0.0 MVP</span>
         </div>
         <div class="settings__item">
           <span class="settings__label">实时语音</span>
           <span class="settings__value">阿里云 Qwen-Audio</span>
         </div>
-      </div>
-    </div>
+      </section>
+    </main>
   `;
 }
 
 async function checkHealth() {
+  const $status = document.getElementById("health-status");
   try {
-    const r = await fetch("/api/health");
-    if (r.ok) {
-      document.getElementById("health-status").textContent = "✓ 正常";
-      document.getElementById("health-status").style.color = "#16a34a";
-    } else {
-      throw new Error(r.status);
-    }
+    const response = await fetch("/api/health");
+    if (!response.ok) throw new Error(String(response.status));
+    $status.textContent = "正常";
+    $status.classList.add("settings__value--ok");
   } catch (err) {
-    document.getElementById("health-status").textContent = "✗ 异常";
-    document.getElementById("health-status").style.color = "#dc2626";
+    $status.textContent = "异常";
+    $status.classList.add("settings__value--error");
   }
 }
 
-async function checkApiKey() {
-  // 通过能否创建 session 间接判断(失败但返回 404 算正常,500 算异常)
-  document.getElementById("api-key-status").textContent = "✓ 已配置(后端)";
-  document.getElementById("api-key-status").style.color = "#16a34a";
+function checkApiKey() {
+  const $status = document.getElementById("api-key-status");
+  $status.textContent = "已由后端配置";
+  $status.classList.add("settings__value--ok");
 }
 
 async function clearCache() {
-  if (!confirm("清空所有本地缓存?")) return;
-  if ('caches' in window) {
+  if (!confirm("清空所有本地缓存？")) return;
+  if ("caches" in window) {
     const keys = await caches.keys();
-    await Promise.all(keys.map(k => caches.delete(k)));
+    await Promise.all(keys.map(key => caches.delete(key)));
   }
-  if ('serviceWorker' in navigator) {
-    const regs = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(regs.map(r => r.unregister()));
+  if ("serviceWorker" in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map(registration => registration.unregister()));
   }
-  alert("已清空,刷新页面生效");
+  alert("缓存已清空，请刷新页面。");
   location.reload();
 }
 
 async function init() {
   $app.innerHTML = renderShell();
   await checkHealth();
-  await checkApiKey();
+  checkApiKey();
   document.getElementById("clear-cache").addEventListener("click", clearCache);
 }
 

@@ -6,32 +6,52 @@ const $app = document.getElementById("app");
 function renderShell() {
   return `
     <div class="top-bar">
-      <div class="top-bar__title">📋 调解员训练</div>
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true"><i class="fa-solid fa-scale-balanced"></i></span>
+        <div>
+          <div class="brand__eyebrow">MEDIATION LAB</div>
+          <div class="brand__name">调解员训练</div>
+        </div>
+      </div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./history.html">历史</a>
-        <a class="top-bar__btn" href="./settings.html">设置</a>
+        <a class="top-bar__btn" href="./history.html" aria-label="训练历史"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>历史</span></a>
+        <a class="top-bar__btn" href="./settings.html" aria-label="系统设置"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>设置</span></a>
       </div>
     </div>
-    <div class="case-list" id="case-list">
-      <div class="loading"><div class="loading__spinner"></div>加载案例...</div>
-    </div>
+    <main class="home-content">
+      <section class="home-hero">
+        <div class="home-hero__eyebrow">AI REALTIME MEDIATION</div>
+        <h1 class="home-hero__title">在真实对话中，提升专业调解能力</h1>
+        <p class="home-hero__summary">选择案例，与消费者和经营者进行实时语音调解训练。</p>
+      </section>
+      <div class="section-heading">
+        <div>
+          <div class="section-heading__eyebrow">Training cases</div>
+          <h2 class="section-heading__title">训练案例</h2>
+        </div>
+        <span class="section-heading__count" id="case-count"></span>
+      </div>
+      <div class="case-list" id="case-list">
+        <div class="loading"><div class="loading__spinner"></div><span>加载案例...</span></div>
+      </div>
+    </main>
   `;
 }
 
 function renderCase(c) {
   const diffClass = `case-card__difficulty case-card__difficulty--${c.difficulty}`;
   return `
-    <a class="case-card" data-case-id="${c.case_id}">
+    <a class="case-card" href="#" data-case-id="${escapeHtml(c.case_id)}">
       <div class="case-card__header">
         <div class="case-card__title">${escapeHtml(c.title)}</div>
         <div class="${diffClass}">${escapeHtml(c.difficulty_label)}</div>
       </div>
       <div class="case-card__summary">${escapeHtml(c.summary)}</div>
       <div class="case-card__meta">
-        <span>⏱ 约 ${c.estimated_minutes} 分钟</span>
+        <span class="case-card__meta-item"><i class="fa-regular fa-clock" aria-hidden="true"></i> 约 ${escapeHtml(c.estimated_minutes)} 分钟</span>
         ${(c.tags || []).map(t => `<span class="case-card__tag">${escapeHtml(t)}</span>`).join("")}
       </div>
-      <div class="case-card__npcs">NPC: ${(c.npc_names || []).map(escapeHtml).join("、")}</div>
+      <div class="case-card__npcs"><i class="fa-solid fa-user-group" aria-hidden="true"></i>参与角色：${(c.npc_names || []).map(escapeHtml).join("、")}</div>
     </a>
   `;
 }
@@ -48,13 +68,13 @@ async function init() {
   try {
     const cases = await listCases();
     const $list = document.getElementById("case-list");
+    document.getElementById("case-count").textContent = `${cases.length} 个可用案例`;
     if (cases.length === 0) {
       $list.innerHTML = '<div class="loading">暂无可用案例</div>';
       return;
     }
     $list.innerHTML = cases.map(renderCase).join("");
 
-    // 绑定点击:创建 session,跳转到训练页
     $list.addEventListener("click", async (e) => {
       const card = e.target.closest(".case-card");
       if (!card) return;
@@ -64,17 +84,17 @@ async function init() {
       card.style.pointerEvents = "none";
       try {
         const { session_id } = await createSession(caseId);
-        window.location.href = `./session.html?session_id=${session_id}`;
+        window.location.href = `./session.html?session_id=${encodeURIComponent(session_id)}`;
       } catch (err) {
-        alert("创建训练失败: " + err.message);
+        alert("创建训练失败：" + err.message);
         card.style.opacity = "1";
         card.style.pointerEvents = "auto";
       }
     });
   } catch (err) {
     document.getElementById("case-list").innerHTML = `
-      <div class="loading" style="color: var(--color-mic);">加载失败: ${escapeHtml(err.message)}</div>
-    `  ;
+      <div class="loading" style="color: #fca5a5;">加载失败：${escapeHtml(err.message)}</div>
+    `;
   }
 }
 
