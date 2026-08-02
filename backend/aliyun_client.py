@@ -79,7 +79,9 @@ class AliyunClient:
             td_obj = {"type": "server_vad", "threshold": 0.5, "silence_duration_ms": 800}
         elif td == "smart_turn":
             td_obj = {"type": "smart_turn"}
-        elif td == "null" or td is None or td == "":
+        elif td in ("manual", "null", None, ""):
+            # push-to-talk 模式:关闭 Aliyun 自动轮次检测,
+            # 由前端 ptt_release 触发 commit + response.create
             td_obj = None
         else:
             td_obj = {"type": td}
@@ -144,6 +146,24 @@ class AliyunClient:
         }))
         # 2. 触发响应
         await self.ws.send(json.dumps({"type": "response.create"}))
+
+    async def commit_and_respond(self) -> None:
+        """Push-to-talk 模式:提交已累积的音频 + 触发响应。
+
+        在 NPC 的 turn_detection=null 模式下使用。客户端每按一次 PTT:
+        - 按下 → 持续 send audio_chunk(input_audio_buffer.append)
+        - 松开 → 调本方法 → 立即 commit + create,NPC 立刻开始响应
+        """
+        if not self.ws:
+            return
+        try:
+            await self.ws.send(json.dumps({"type": "input_audio_buffer.commit"}))
+            await self.ws.send(json.dumps({
+                "type": "response.create",
+                "response": {"modalities": ["audio", "text"]},
+            }))
+        except Exception as e:
+            logger.debug(f"commit_and_respond failed (non-fatal): {e}")
 
     async def close(self) -> None:
         """关闭 WebSocket"""

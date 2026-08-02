@@ -77,7 +77,11 @@ function initComponents() {
       showPermissionOverlay(err.message);
       ptt.stop();
     }),
-    onStop: () => audio.stopRecording(),
+    onStop: () => {
+      audio.stopRecording();
+      // 手动模式:通知服务端提交音频并触发响应,否则 NPC 永远不会开始生成
+      ws.send({ type: "ptt_release" });
+    },
   });
   document.getElementById("ptt-host").replaceWith(ptt.element);
 

@@ -168,6 +168,9 @@ class ActiveSession:
         self.router = router
         self.tracker = tracker
         self.evaluator = evaluator
+        # 客户端当前"应该听到"的 NPC。
+        # 用于过滤掉旧 NPC 残留的 audio_chunk,防止切换瞬间的尾巴与新 NPC 开头叠加
+        self._frontend_active_npc: Optional[str] = None
         self.npc_responses_done: dict[str, asyncio.Event] = {
             npc_id: asyncio.Event() for npc_id in session.npc_sessions
         }
@@ -182,6 +185,10 @@ class ActiveSession:
             npc.client._callbacks["on_response_done"] = lambda _npc_id=npc_id: self._on_npc_response_done(_npc_id)
 
     async def _on_npc_audio(self, npc_id: str, audio_b64: str):
+        # 只转发客户端当前激活 NPC 的音频。
+        # 切换瞬间旧 NPC 的 in-flight chunks 会被这里丢掉,避免尾巴叠到新 NPC 头上
+        if self._frontend_active_npc and npc_id != self._frontend_active_npc:
+            return
         if hasattr(self, "_ws_send"):
             await self._ws_send({"type": "audio_chunk", "npc": npc_id, "data": audio_b64})
 
@@ -262,16 +269,33 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 npc_id = msg["npc"]
                 # 生成共享上下文摘要
                 summary = log.get_summary_for_npc(npc_id)
-                # 通知客户端立刻停止当前 NPC 残留音频(防止 set_active 取消 in-flight
-                # 响应时,前端仍在播放上一段 PCM 导致叠音)
+                # 1) 通知客户端立刻停止当前 NPC 残留音频
                 await ws.send_json({"type": "npc_stop_audio"})
+                # 2) 先更新前端激活标记 —— _on_npc_audio 会丢弃旧 NPC 的尾巴
+                #    (必须在 router.set_active 之前,这样旧 NPC 的 cancel 还未生效
+                #     时收到的 in-flight audio_chunk 也能被丢掉)
+                ctx._frontend_active_npc = npc_id
+                # 3) 切换路由器:取消旧 NPC 响应 + 注入上下文给新 NPC + 触发响应
                 await router.set_active(npc_id, context_summary=summary)
+                # 4) 客户端解除静音
                 await ws.send_json({"type": "npc_activated", "npc": npc_id})
 
             elif msg_type == "audio_chunk":
                 import base64
                 audio_bytes = base64.b64decode(msg["data"])
                 await router.feed_mediator_audio(audio_bytes)
+
+            elif msg_type == "ptt_release":
+                # PTT 按钮松开 → 手动模式下提交音频并触发响应。
+                # (NPC 的 turn_detection 为 null,Aliyun 不会自动响应,
+                # 必须显式 commit + create。否则 NPC 永远不会开始生成。)
+                active_npc_id = router.active_npc
+                if active_npc_id:
+                    npc = session.npc_sessions[active_npc_id]
+                    try:
+                        await npc.client.commit_and_respond()
+                    except Exception as e:
+                        logger.warning(f"commit_and_respond failed: {e}")
 
             elif msg_type == "end_session":
                 # 先确认告诉客户端"已结束",再异步清理 NPCs,避免 Aliyun 关闭
