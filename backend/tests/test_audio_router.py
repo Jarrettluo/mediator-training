@@ -14,6 +14,8 @@ def two_sessions():
     consumer.is_active = False
     consumer.feed_audio = AsyncMock()
     consumer.inject_shared_context = AsyncMock()
+    consumer.client = MagicMock()
+    consumer.client.cancel_response = AsyncMock()
     consumer.wait_response_done = AsyncMock()  # 可能的方法
 
     operator = MagicMock(spec=NpcSession)
@@ -21,6 +23,8 @@ def two_sessions():
     operator.is_active = False
     operator.feed_audio = AsyncMock()
     operator.inject_shared_context = AsyncMock()
+    operator.client = MagicMock()
+    operator.client.cancel_response = AsyncMock()
     operator.wait_response_done = AsyncMock()
 
     return {"consumer": consumer, "operator": operator}
@@ -96,3 +100,16 @@ async def test_feed_audio_ignored_when_no_active(two_sessions):
     await router.feed_mediator_audio(b"\x00" * 100)
     for s in two_sessions.values():
         s.feed_audio.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_interrupt_active_cancels_current_response(two_sessions):
+    """PTT 按下时应在上游取消当前 NPC 的生成。"""
+    router = AudioRouter(two_sessions)
+    await router.set_active("consumer")
+
+    interrupted = await router.interrupt_active()
+
+    assert interrupted == "consumer"
+    two_sessions["consumer"].client.cancel_response.assert_awaited_once()
+    two_sessions["operator"].client.cancel_response.assert_not_called()

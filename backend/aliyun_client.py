@@ -43,6 +43,8 @@ class AliyunClient:
         self._callbacks = {
             "on_audio_delta": None,
             "on_transcript": None,
+            "on_transcript_partial": None,
+            "on_response_started": None,
             "on_response_done": None,
         }
 
@@ -50,17 +52,23 @@ class AliyunClient:
         self,
         on_audio_delta: Optional[Callable[[str], Awaitable[None]]] = None,
         on_transcript: Optional[Callable[[str, str], Awaitable[None]]] = None,
+        on_transcript_partial: Optional[Callable[[str, str], Awaitable[None]]] = None,
         on_response_done: Optional[Callable[[], Awaitable[None]]] = None,
+        on_response_started: Optional[Callable[[str], Awaitable[None]]] = None,
     ) -> None:
         """建立 WebSocket 连接并配置会话。
 
         Args:
             on_audio_delta: 收到音频增量时回调, 参数为 base64 字符串
             on_transcript: 收到转写时回调, 参数为 (role, text)
+            on_transcript_partial: 收到流式转写增量时回调, 参数为 (role, delta_text)
             on_response_done: 响应完成时回调
+            on_response_started: 新响应开始时回调, 参数为 response_id
         """
         self._callbacks["on_audio_delta"] = on_audio_delta
         self._callbacks["on_transcript"] = on_transcript
+        self._callbacks["on_transcript_partial"] = on_transcript_partial
+        self._callbacks["on_response_started"] = on_response_started
         self._callbacks["on_response_done"] = on_response_done
 
         headers = [
@@ -204,6 +212,9 @@ class AliyunClient:
     async def _handle_event(self, event: dict) -> None:
         """处理单个事件"""
         event_type = event.get("type", "")
+        # DEBUG: 列出所有事件类型,用于排查 transcript delta 名字(Qwen-Audio 在 text+audio 模态下
+        # 文本增量的事件名可能与 OpenAI 兼容层不同,需要根据实际日志确认)。
+        logger.debug(f"Aliyun event: type={event_type} keys={list(event.keys())}")
 
         if event_type == "response.audio.delta":
             audio_b64 = event.get("audio", event.get("delta", ""))
@@ -217,6 +228,19 @@ class AliyunClient:
                 logger.debug(f"Aliyun transcript ({role}): {text[:80]}")
             if text and self._callbacks["on_transcript"]:
                 await self._callbacks["on_transcript"](role, text)
+
+        elif event_type in ("response.audio_transcript.delta", "conversation.item.input_audio_transcription.delta"):
+            # 流式增量:每个 chunk 是当前句子的一部分文字。
+            # 转发给前端做"边说边出字"。如果服务端不发这种事件,handler 永不触发也无害。
+            delta = event.get("delta", "")
+            role = "assistant" if "response" in event_type else "user"
+            if delta and self._callbacks["on_transcript_partial"]:
+                await self._callbacks["on_transcript_partial"](role, delta)
+
+        elif event_type == "response.created":
+            response_id = event.get("response", {}).get("id", "")
+            if response_id and self._callbacks["on_response_started"]:
+                await self._callbacks["on_response_started"](response_id)
 
         elif event_type == "response.done":
             status = event.get("response", {}).get("status", "?")

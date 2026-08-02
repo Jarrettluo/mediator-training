@@ -35,7 +35,7 @@ async def test_connect_sends_session_update(mock_websocket, mock_settings):
     sent = json.loads(mock_websocket.send.call_args_list[0].args[0])
     assert sent["type"] == "session.update"
     assert sent["session"]["voice"] == "voice-1"
-    assert "你是测试NPC" in sent["session"]["system_prompt"]
+    assert "你是测试NPC" in sent["session"]["instructions"]
     assert sent["session"]["turn_detection"]["type"] == "server_vad"
 
 
@@ -125,3 +125,23 @@ async def test_response_done_callback_fires(mock_websocket, mock_settings):
         await client._recv_once()
 
     on_response_done.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_response_created_callback_fires_with_response_id():
+    """新响应创建时应通知上层解除该 NPC 的字幕抑制。"""
+    client = AliyunClient(
+        api_key="sk-test",
+        ws_url="wss://test.example.com/realtime?model=test",
+        voice="voice-1",
+        system_prompt="test",
+    )
+    on_response_started = AsyncMock()
+    client._callbacks["on_response_started"] = on_response_started
+
+    await client._handle_event({
+        "type": "response.created",
+        "response": {"id": "resp_new"},
+    })
+
+    on_response_started.assert_awaited_once_with("resp_new")

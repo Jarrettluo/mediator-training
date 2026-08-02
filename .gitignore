@@ -37,3 +37,10 @@ frontend/prototype/
 # 自签名 HTTPS 证书 (本机生成,不入库)
 backend/certs/server.crt
 backend/certs/server.key
+
+# 本地开发工具 (不参与部署)
+node_modules/
+.mcp.json
+
+# 测试用的 PWA 图标 (脚本生成,不入库)
+frontend/assets/icons/icon-*.png

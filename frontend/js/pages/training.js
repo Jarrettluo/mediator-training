@@ -15,12 +15,21 @@ if (!sessionId) {
   throw new Error("missing session_id");
 }
 
+// 训练页需要在视口内锁死整个页面,只有 .training-main 内部滚动,
+// 否则手机浏览器(尤其 iOS Safari)会因为 100vh 含 URL 栏而把
+// "按住说话" 按钮挤到屏外,用户得滑动整页才能看到。
+document.body.classList.add("training-active");
+window.addEventListener("beforeunload", () => {
+  document.body.classList.remove("training-active");
+});
+
 const ws = new TrainingWS(sessionId);
 const audio = new AudioManager();
 let currentCase = null;
 let npcs = [];
 const avatarButtons = new Map();
 let activeNpc = null;
+let transcript = null;  // 头像/PTT onClick 需要访问,在 initComponents() 中实例化
 
 // --- 调试日志 ---
 // 时间戳便于比对前后端事件顺序
@@ -71,32 +80,43 @@ function renderShell() {
 function initComponents() {
   $app.innerHTML = renderShell();
 
-  const transcript = new TranscriptPanel();
+  transcript = new TranscriptPanel();
   document.getElementById("transcript-host").replaceWith(transcript.element);
   const hintBar = new EvaluatorHintBar();
   document.getElementById("evaluator-hint-host").replaceWith(hintBar.element);
 
+  // 主动打断 NPC 音频时,顺便清掉面板里的"正在说话…"占位行
+  audio.setOnAudioCut(() => transcript.clearLastPlaceholder());
+
   const ptt = new PTTButton({
     onStart: () => {
       debugLog("PTT start");
-      return audio.startRecording().then(() => {
-        audio.onAudioChunk = (pcm) => {
-          _sendChunks++;
-          if (_sendChunks === 1 || _sendChunks % 10 === 1) {
-            debugLog(`audio SEND #${_sendChunks} bytes=${pcm.length}`);
-          }
-          const b64 = pcmBytesToBase64(pcm);
-          ws.send({ type: "audio_chunk", data: b64 });
-        };
-      }).catch(err => {
+      // 字幕立即冻结:主动打断时不能让"未说完"的字盖到已切掉的 NPC 行上
+      if (activeNpc) transcript.interrupt(activeNpc);
+      // !!!关键!!! onAudioChunk 必须在 startRecording() 之前就挂上。
+      // 否则 PCM 解码完成后回调还没装上,整段录音直接被丢掉。
+      audio.onAudioChunk = (pcm) => {
+        _sendChunks++;
+        debugLog(`audio SEND #${_sendChunks} bytes=${pcm.length}`);
+        const b64 = pcmBytesToBase64(pcm);
+        ws.send({ type: "audio_chunk", data: b64 });
+      };
+      return audio.startRecording().catch(err => {
         showPermissionOverlay(err.message);
         ptt.stop();
       });
     },
-    onStop: () => {
-      debugLog(`PTT stop (sent ${_sendChunks} chunks, sending ptt_release)`);
-      audio.stopRecording();
-      // 手动模式:通知服务端提交音频并触发响应,否则 NPC 永远不会开始生成
+    onStop: async () => {
+      debugLog(`PTT stop (awaiting decode before ptt_release)`);
+      // 等 audio.stopRecording() 把 PCM 解码完并通过 onAudioChunk 发完,
+      // 再发 ptt_release,否则后端会先收到 ptt_release 再收到 audio_chunk,
+      // NPC 不响应(空音频提交 → 立即结束 turn)
+      try {
+        await audio.stopRecording();
+      } catch (err) {
+        console.error("[FE] stopRecording failed:", err);
+      }
+      debugLog(`PTT stop done (sent ${_sendChunks} chunks, sending ptt_release)`);
       ws.send({ type: "ptt_release" });
     },
   });
@@ -124,6 +144,11 @@ function renderAvatars() {
   avatarButtons.clear();
   for (const npc of npcs) {
     const btn = new AvatarButton(npc, (npcId) => {
+      // !!! 本地立刻切断旧 NPC 音频,不等服务端往返。
+      // 否则切换瞬间旧 NPC 的尾巴还能听到 ~100ms(从 frontend → backend → frontend 一圈)。
+      // 字幕也要立即冻结,不要让旧 NPC 的尾字继续往前端飞。
+      if (activeNpc && activeNpc !== npcId) transcript.interrupt(activeNpc);
+      audio.setMuted(true);
       ws.send({ type: "activate_npc", npc: npcId });
     });
     avatarButtons.set(npc.npc_id, btn);
@@ -173,13 +198,24 @@ function bindWSHandlers({ transcript, hintBar }) {
     debugLog(`transcript [${msg.role}]: ${msg.text.slice(0, 40)}${msg.text.length > 40 ? "..." : ""}`);
     transcript.add(msg.role, msg.text, msg.round);
   });
+  ws.on("transcript_delta", (msg) => {
+    // 流式转写(NPC 说话时 Aliyun 推的逐字事件)。
+    // appendDelta 会把文字追加到该角色的最新一行,占位行("正在说话…")会被自动替换。
+    if (msg.delta) transcript.appendDelta(msg.role, msg.delta);
+  });
+  ws.on("npc_response_started", (msg) => {
+    // 新一轮 NPC 响应开始,字幕恢复接收
+    if (msg.npc) transcript.beginStream(msg.npc);
+  });
   ws.on("audio_chunk", (msg) => {
     _recvChunks++;
-    // NPC 切换时重置计数
+    // NPC 切换时重置计数,并给新 NPC 插一行"正在说话…"占位
     if (_recvNpc !== msg.npc) {
       debugLog(`audio RECV switch: ${_recvNpc || "(none)"} -> ${msg.npc}`);
       _recvNpc = msg.npc;
       _recvChunks = 1;
+      // 新一轮 NPC 开口:塞占位行,等 transcript 事件到达时由 add() 替换
+      transcript.addPlaceholder(msg.npc);
     }
     if (_recvChunks === 1 || _recvChunks % 10 === 1) {
       debugLog(`audio RECV #${_recvChunks} from ${msg.npc} b64len=${msg.data.length}`);

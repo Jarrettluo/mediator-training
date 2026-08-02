@@ -59,6 +59,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 全局兜底:任何元素只要带 hidden 属性就强制 display:none,
+   防止自定义 .avatar-btn__placeholder { display: flex } 之类的
+   display 规则把元素显示出来。avatar-button.js 的 img 与 placeholder
+   同时叠加在 avatar-btn__circle 里就是这个原因。 */
+[hidden] { display: none !important; }
+
 html,
 body {
   min-height: 100%;
@@ -68,6 +74,18 @@ body {
   color: var(--text-primary);
   background: var(--bg-primary);
   overflow-x: hidden;
+}
+
+/* 训练页需要把整个页面锁在视口内,只有 .training-main 内部滚动。
+   通过 body 上挂 .training-active 类切换(由 training.js 加),
+   其他页面(body 没有该类)继续走普通的页面滚动。 */
+body.training-active {
+  height: 100dvh;
+  height: 100vh;
+  overflow: hidden;
+}
+body.training-active #app {
+  height: 100%;
 }
 
 body {

@@ -4,7 +4,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, MagicMock, patch
-from backend.main import app
+from backend.main import app, ActiveSession
 from backend.case_loader import CaseConfig, NpcConfig
 from backend import main as main_module
 from backend import session_manager as sm_module
@@ -85,3 +85,73 @@ def test_create_session(sample_case_config):
         assert r.status_code == 200
         data = r.json()
         assert "session_id" in data
+
+
+def make_active_session():
+    npc = MagicMock()
+    npc.client = MagicMock()
+    npc.client._callbacks = {}
+    session = MagicMock(
+        session_id="sess_test_001",
+        npc_sessions={"consumer": npc},
+    )
+    log = MagicMock()
+    tracker = MagicMock(current_round=1)
+    ctx = ActiveSession(
+        session=session,
+        log=log,
+        router=MagicMock(),
+        tracker=tracker,
+        evaluator=MagicMock(),
+    )
+    ctx._frontend_active_npc = "consumer"
+    ctx._ws_send = AsyncMock()
+    return ctx, log
+
+
+@pytest.mark.asyncio
+async def test_interrupted_transcript_is_blocked_until_new_response_starts():
+    """打断后丢弃旧增量，新 response.created 到达后才恢复字幕。"""
+    ctx, _ = make_active_session()
+    ctx.suppress_npc_transcript("consumer")
+
+    await ctx._on_npc_transcript_delta("consumer", "assistant", "旧响应尾字")
+    ctx._ws_send.assert_not_awaited()
+
+    await ctx._on_npc_response_started("consumer", "resp_new")
+    ctx._ws_send.assert_awaited_once_with({
+        "type": "npc_response_started",
+        "npc": "consumer",
+        "response_id": "resp_new",
+    })
+
+    ctx._ws_send.reset_mock()
+    await ctx._on_npc_transcript_delta("consumer", "assistant", "新响应")
+    ctx._ws_send.assert_awaited_once_with({
+        "type": "transcript_delta",
+        "role": "consumer",
+        "delta": "新响应",
+    })
+
+
+@pytest.mark.asyncio
+async def test_interrupted_final_transcript_is_not_logged_or_forwarded():
+    """被取消响应的完整转写不能落库，也不能覆盖前端已冻结文字。"""
+    ctx, log = make_active_session()
+    ctx.suppress_npc_transcript("consumer")
+
+    await ctx._on_npc_transcript("consumer", "assistant", "未播放完的完整回答")
+
+    log.append.assert_not_called()
+    ctx._ws_send.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_inactive_npc_transcript_delta_is_not_forwarded():
+    """切换 NPC 后，旧 NPC 的残留文字增量应被丢弃。"""
+    ctx, _ = make_active_session()
+    ctx._frontend_active_npc = "operator"
+
+    await ctx._on_npc_transcript_delta("consumer", "assistant", "旧 NPC 尾字")
+
+    ctx._ws_send.assert_not_awaited()

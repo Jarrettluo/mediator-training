@@ -1,7 +1,6 @@
 /* 训练主屏样式 - 浅色专业调解界面 */
 .training-app {
-  height: 100dvh;
-  height: 100vh;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -270,7 +269,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 120px;
+  max-height: 240px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -310,6 +309,16 @@
   font-weight: 700;
 }
 
+.transcript-entry--placeholder {
+  opacity: 0.55;
+  font-style: italic;
+}
+
+.transcript-entry--placeholder .transcript-entry__body::after {
+  content: "…";
+  margin-left: 2px;
+}
+
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -319,7 +328,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 10px 0 18px;
+  padding: 10px 0 calc(18px + env(safe-area-inset-bottom));
   flex-shrink: 0;
   background: var(--bg-primary);
 }
@@ -400,17 +409,13 @@
 .permission-overlay__content h3 { font-size: var(--text-lg); }
 .permission-overlay__content p { color: var(--text-secondary); line-height: 1.6; }
 
-@supports (height: 100dvh) {
-  .training-app { height: 100dvh; }
-}
-
 @media (max-height: 720px) {
   :root { --avatar-size: 72px; --mic-size: 68px; }
   .evaluator-hint { min-height: 36px; padding: 6px var(--space-md); }
   .training-main { padding-top: 10px; }
   .avatar-row { margin-top: 10px; }
   .transcript-panel { margin-top: 10px; }
-  .transcript-panel__list { max-height: 96px; }
+  .transcript-panel__list { max-height: 180px; }
   .mic-area { padding: 8px 0 12px; }
 }
 

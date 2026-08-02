@@ -61,3 +61,16 @@ class AudioRouter:
         if not self.active_npc:
             return
         await self._sessions[self.active_npc].feed_audio(pcm_bytes)
+
+    async def interrupt_active(self) -> Optional[str]:
+        """打断当前激活 NPC 的生成(PTT 按下 / 主动切换时调用)。
+
+        Returns:
+            被打断的 npc_id,或 None
+        """
+        if not self.active_npc:
+            return None
+        old = self._sessions[self.active_npc]
+        logger.info(f"AudioRouter: interrupt {self.active_npc}")
+        await old.client.cancel_response()
+        return self.active_npc
