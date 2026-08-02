@@ -6,6 +6,9 @@ export class AudioManager {
     this.recordedChunks = [];
     this.playbackContext = null;
     this.onAudioChunk = null;  // (base64Audio) => void
+    // 跟踪正在播放的所有 AudioBufferSourceNode,用于切 NPC 时立即停止
+    this._activeSources = [];
+    this._isMuted = false;  // 切换 NPC 期间临时静音
   }
 
   async requestMicPermission() {
@@ -66,6 +69,8 @@ export class AudioManager {
   }
 
   async playAudio(base64Audio, sampleRate = 24000) {
+    // 静音期间丢弃所有音频(切换 NPC 时,旧 NPC 的尾巴片段会被丢掉)
+    if (this._isMuted) return;
     if (!this.playbackContext) {
       this.playbackContext = new AudioContext({ sampleRate });
     }
@@ -85,7 +90,27 @@ export class AudioManager {
     const source = this.playbackContext.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(this.playbackContext.destination);
+    // 跟踪 source,用于 stopAllAudio() 时立刻切断
+    this._activeSources.push(source);
+    source.onended = () => {
+      const idx = this._activeSources.indexOf(source);
+      if (idx >= 0) this._activeSources.splice(idx, 1);
+    };
     source.start();
+  }
+
+  /** 立即停止所有正在播放的音频(切换 NPC / 打断时调用)。*/
+  stopAllAudio() {
+    for (const src of this._activeSources) {
+      try { src.stop(); } catch { /* 已经停了 */ }
+    }
+    this._activeSources = [];
+  }
+
+  /** 临时静音/解除静音。muted=true 时 playAudio 直接丢弃,用于切换 NPC 的过渡。*/
+  setMuted(muted) {
+    if (muted) this.stopAllAudio();
+    this._isMuted = muted;
   }
 }
 

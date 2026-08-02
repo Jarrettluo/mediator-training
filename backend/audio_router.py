@@ -31,11 +31,12 @@ class AudioRouter:
         if npc_id not in self._sessions:
             raise ValueError(f"NPC {npc_id} not found in router")
 
-        # 旧的设为非激活
+        # 旧的设为非激活,并取消它的 in-flight 响应(避免语音继续 stream 造成叠加)
         if self.active_npc and self.active_npc != npc_id:
             old = self._sessions[self.active_npc]
             old.is_active = False
-            logger.info(f"AudioRouter: deactivated {self.active_npc}")
+            await old.client.cancel_response()
+            logger.info(f"AudioRouter: deactivated {self.active_npc} (response cancelled)")
 
         # 新的激活
         new = self._sessions[npc_id]

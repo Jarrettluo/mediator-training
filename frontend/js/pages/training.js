@@ -136,7 +136,14 @@ function bindWSHandlers({ transcript, hintBar }) {
     }
   });
 
-  ws.on("npc_activated", (msg) => setActiveNpc(msg.npc));
+  ws.on("npc_activated", (msg) => {
+    // 解除静音(旧 NPC 的音频已被 npc_stop_audio + setMuted(true) 阶段静音)
+    audio.setMuted(false);
+    setActiveNpc(msg.npc);
+  });
+  // 服务端切换 NPC 时,先发这个 → 静音 + 停止所有正在播放的 source,
+  // 等 npc_activated 到达再解除静音。这样能彻底杜绝旧 NPC 的尾巴音频。
+  ws.on("npc_stop_audio", () => audio.setMuted(true));
   ws.on("transcript", (msg) => transcript.add(msg.role, msg.text, msg.round));
   ws.on("audio_chunk", (msg) => audio.playAudio(msg.data));
   ws.on("evaluator_hint", (msg) => hintBar.add(msg));

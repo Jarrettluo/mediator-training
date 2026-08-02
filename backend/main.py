@@ -262,6 +262,9 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 npc_id = msg["npc"]
                 # 生成共享上下文摘要
                 summary = log.get_summary_for_npc(npc_id)
+                # 通知客户端立刻停止当前 NPC 残留音频(防止 set_active 取消 in-flight
+                # 响应时,前端仍在播放上一段 PCM 导致叠音)
+                await ws.send_json({"type": "npc_stop_audio"})
                 await router.set_active(npc_id, context_summary=summary)
                 await ws.send_json({"type": "npc_activated", "npc": npc_id})
 

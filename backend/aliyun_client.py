@@ -71,12 +71,27 @@ class AliyunClient:
         self._running = True
 
         # 发送 session.update
+        # 注意:Qwen-Audio Realtime 的系统人设字段是 `instructions`,不是 `system_prompt`
+        # 字段名错误会被服务端静默忽略,导致 NPC 没有 persona。
+        # 参考 docs/reference/aliyun-realtime/qwen-audio-docs.md
+        td = self.turn_detection
+        if td == "server_vad":
+            td_obj = {"type": "server_vad", "threshold": 0.5, "silence_duration_ms": 800}
+        elif td == "smart_turn":
+            td_obj = {"type": "smart_turn"}
+        elif td == "null" or td is None or td == "":
+            td_obj = None
+        else:
+            td_obj = {"type": td}
         session_config = {
             "type": "session.update",
             "session": {
-                "system_prompt": self.system_prompt,
+                "modalities": ["text", "audio"],
                 "voice": self.voice,
-                "turn_detection": {"type": self.turn_detection} if self.turn_detection else {"type": "null"},
+                "instructions": self.system_prompt,
+                "input_audio_format": "pcm",
+                "output_audio_format": "pcm",
+                "turn_detection": td_obj,
             },
         }
         await self.ws.send(json.dumps(session_config))
@@ -98,6 +113,18 @@ class AliyunClient:
             "audio": base64.b64encode(pcm_bytes).decode("ascii"),
         }
         await self.ws.send(json.dumps(event))
+
+    async def cancel_response(self) -> None:
+        """取消当前正在进行的模型回复。
+
+        切换 NPC 时调用,避免上一个 NPC 的音频继续 stream 造成叠加。
+        """
+        if not self.ws:
+            return
+        try:
+            await self.ws.send(json.dumps({"type": "response.cancel"}))
+        except Exception as e:
+            logger.debug(f"cancel_response failed (non-fatal): {e}")
 
     async def inject_context(self, text: str) -> None:
         """注入共享对话摘要到上下文, 触发新响应。
