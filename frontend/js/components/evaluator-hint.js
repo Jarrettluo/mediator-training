@@ -8,7 +8,7 @@ export class EvaluatorHintBar {
   _render() {
     const el = document.createElement("div");
     el.className = "evaluator-hint";
-    el.innerHTML = `<div class="evaluator-hint__content">等待评委提示...</div>`;
+    el.innerHTML = '<div class="evaluator-hint__content">评委正在观察本轮调解</div>';
     return el;
   }
 
@@ -21,12 +21,7 @@ export class EvaluatorHintBar {
   _renderLatest() {
     if (this.hints.length === 0) return;
     const latest = this.hints[this.hints.length - 1];
-    const $content = this.element.querySelector(".evaluator-hint__content");
-    $content.textContent = `${severityIcon(latest.severity)} ${latest.message}`;
+    this.element.querySelector(".evaluator-hint__content").textContent = latest.message;
     this.element.dataset.severity = latest.severity;
   }
-}
-
-function severityIcon(s) {
-  return { info: "ℹ", warn: "⚠", critical: "❗" }[s] || "•";
 }

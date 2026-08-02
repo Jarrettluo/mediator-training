@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">消费者头像</title>
+  <desc id="desc">王女士的插画头像</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ccfbf1"/>
+      <stop offset="1" stop-color="#a7f3d0"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="128" fill="url(#bg)"/>
+  <circle cx="128" cy="103" r="52" fill="#f4c7a1"/>
+  <path d="M76 104c0-44 22-68 54-68 33 0 53 25 53 65-13-13-28-21-49-21-20 0-40 8-58 24Z" fill="#3f2a24"/>
+  <path d="M71 238c5-49 27-75 57-75s52 26 57 75Z" fill="url(#shirt)"/>
+  <path d="M95 116c8 7 18 10 33 10 14 0 25-3 33-10" fill="none" stroke="#a65f52" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="108" cy="101" r="5" fill="#1e293b"/>
+  <circle cx="148" cy="101" r="5" fill="#1e293b"/>
+  <path d="M94 87c7-6 15-8 24-5M138 82c9-3 17-1 24 5" fill="none" stroke="#3f2a24" stroke-width="6" stroke-linecap="round"/>
+</svg>

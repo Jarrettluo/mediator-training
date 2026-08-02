@@ -2,14 +2,14 @@
 export class TranscriptPanel {
   constructor() {
     this.entries = [];
-    this.maxVisible = 2;
+    this.maxVisible = 3;
     this.element = this._render();
   }
 
   _render() {
     const el = document.createElement("div");
     el.className = "transcript-panel";
-    el.innerHTML = `<div class="transcript-panel__list"></div>`;
+    el.innerHTML = '<div class="transcript-panel__list" aria-live="polite"></div>';
     return el;
   }
 
@@ -17,21 +17,19 @@ export class TranscriptPanel {
     this.entries.push({ role, text, round });
     const $list = this.element.querySelector(".transcript-panel__list");
     const $entry = document.createElement("div");
-    $entry.className = `transcript-entry transcript-entry--${role}`;
-    const roleLabel = { consumer: "消费者", operator: "经营者", mediator: "调解员" }[role] || role;
-    $entry.innerHTML = `<span class="transcript-entry__role">[${roleLabel}]</span> ${escapeHtml(text)}`;
+    const safeRole = ["consumer", "operator", "mediator"].includes(role) ? role : "mediator";
+    const roleLabel = { consumer: "消费者", operator: "经营者", mediator: "调解员" }[safeRole];
+    const $role = document.createElement("span");
+
+    $entry.className = `transcript-entry transcript-entry--${safeRole}`;
+    $role.className = "transcript-entry__role";
+    $role.textContent = roleLabel;
+    $entry.append($role, document.createTextNode(text || ""));
     $list.appendChild($entry);
 
-    // 限制可见数量
     while ($list.children.length > this.maxVisible) {
       $list.removeChild($list.firstChild);
     }
     $list.scrollTop = $list.scrollHeight;
   }
-}
-
-function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
 }
