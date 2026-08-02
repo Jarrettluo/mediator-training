@@ -171,6 +171,8 @@ class ActiveSession:
         # 客户端当前"应该听到"的 NPC。
         # 用于过滤掉旧 NPC 残留的 audio_chunk,防止切换瞬间的尾巴与新 NPC 开头叠加
         self._frontend_active_npc: Optional[str] = None
+        # 每个 NPC 的 audio_chunk 计数(用于日志定位是哪一轮响应的第几块)
+        self._npc_chunk_count: dict[str, int] = {npc_id: 0 for npc_id in session.npc_sessions}
         self.npc_responses_done: dict[str, asyncio.Event] = {
             npc_id: asyncio.Event() for npc_id in session.npc_sessions
         }
@@ -188,7 +190,19 @@ class ActiveSession:
         # 只转发客户端当前激活 NPC 的音频。
         # 切换瞬间旧 NPC 的 in-flight chunks 会被这里丢掉,避免尾巴叠到新 NPC 头上
         if self._frontend_active_npc and npc_id != self._frontend_active_npc:
+            logger.debug(
+                f"[{self.session.session_id[:8]}] audio DROP npc={npc_id} "
+                f"(active={self._frontend_active_npc}) bytes={len(audio_b64)}"
+            )
             return
+        self._npc_chunk_count[npc_id] = self._npc_chunk_count.get(npc_id, 0) + 1
+        n = self._npc_chunk_count[npc_id]
+        # 每 10 块打一条 DEBUG 日志,首块和被丢弃块各打一条
+        if n == 1 or n % 10 == 1:
+            logger.debug(
+                f"[{self.session.session_id[:8]}] audio FWD npc={npc_id} "
+                f"chunk#{n} bytes={len(audio_b64)}"
+            )
         if hasattr(self, "_ws_send"):
             await self._ws_send({"type": "audio_chunk", "npc": npc_id, "data": audio_b64})
 
@@ -267,6 +281,9 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
 
             if msg_type == "activate_npc":
                 npc_id = msg["npc"]
+                logger.info(
+                    f"[{session_id[:8]}] SWITCH {router.active_npc} -> {npc_id}"
+                )
                 # 生成共享上下文摘要
                 summary = log.get_summary_for_npc(npc_id)
                 # 1) 通知客户端立刻停止当前 NPC 残留音频
@@ -283,6 +300,16 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
             elif msg_type == "audio_chunk":
                 import base64
                 audio_bytes = base64.b64decode(msg["data"])
+                # 只在每 10 块打 DEBUG,避免刷屏
+                if not hasattr(ctx, "_mediator_chunk_count"):
+                    ctx._mediator_chunk_count = 0
+                ctx._mediator_chunk_count += 1
+                if ctx._mediator_chunk_count == 1 or ctx._mediator_chunk_count % 10 == 1:
+                    logger.debug(
+                        f"[{session_id[:8]}] RECV audio_chunk from mediator "
+                        f"#{ctx._mediator_chunk_count} bytes={len(audio_bytes)} "
+                        f"-> {router.active_npc}"
+                    )
                 await router.feed_mediator_audio(audio_bytes)
 
             elif msg_type == "ptt_release":
@@ -290,10 +317,17 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 # (NPC 的 turn_detection 为 null,Aliyun 不会自动响应,
                 # 必须显式 commit + create。否则 NPC 永远不会开始生成。)
                 active_npc_id = router.active_npc
+                logger.info(
+                    f"[{session_id[:8]}] PTT_RELEASE active={active_npc_id}"
+                )
                 if active_npc_id:
                     npc = session.npc_sessions[active_npc_id]
                     try:
                         await npc.client.commit_and_respond()
+                        logger.info(
+                            f"[{session_id[:8]}] PTT_RELEASE sent commit+create "
+                            f"to {active_npc_id}"
+                        )
                     except Exception as e:
                         logger.warning(f"commit_and_respond failed: {e}")
 

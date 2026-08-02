@@ -22,6 +22,15 @@ let npcs = [];
 const avatarButtons = new Map();
 let activeNpc = null;
 
+// --- 调试日志 ---
+// 时间戳便于比对前后端事件顺序
+const _t0 = Date.now();
+const ts = () => `+${((Date.now() - _t0) / 1000).toFixed(2)}s`;
+const debugLog = (msg) => console.log(`[FE ${ts()}] ${msg}`);
+let _sendChunks = 0;     // 发送到服务端的 mic 块数
+let _recvChunks = 0;     // 从服务端收到的 NPC 音频块数
+let _recvNpc = null;     // 当前累计 chunks 的 NPC id(用于检测到 NPC 切换时重置计数)
+
 function showToast(msg) {
   const $toast = document.createElement("div");
   $toast.className = "toast";
@@ -68,16 +77,24 @@ function initComponents() {
   document.getElementById("evaluator-hint-host").replaceWith(hintBar.element);
 
   const ptt = new PTTButton({
-    onStart: () => audio.startRecording().then(() => {
-      audio.onAudioChunk = (pcm) => {
-        const b64 = pcmBytesToBase64(pcm);
-        ws.send({ type: "audio_chunk", data: b64 });
-      };
-    }).catch(err => {
-      showPermissionOverlay(err.message);
-      ptt.stop();
-    }),
+    onStart: () => {
+      debugLog("PTT start");
+      return audio.startRecording().then(() => {
+        audio.onAudioChunk = (pcm) => {
+          _sendChunks++;
+          if (_sendChunks === 1 || _sendChunks % 10 === 1) {
+            debugLog(`audio SEND #${_sendChunks} bytes=${pcm.length}`);
+          }
+          const b64 = pcmBytesToBase64(pcm);
+          ws.send({ type: "audio_chunk", data: b64 });
+        };
+      }).catch(err => {
+        showPermissionOverlay(err.message);
+        ptt.stop();
+      });
+    },
     onStop: () => {
+      debugLog(`PTT stop (sent ${_sendChunks} chunks, sending ptt_release)`);
       audio.stopRecording();
       // 手动模式:通知服务端提交音频并触发响应,否则 NPC 永远不会开始生成
       ws.send({ type: "ptt_release" });
@@ -141,15 +158,34 @@ function bindWSHandlers({ transcript, hintBar }) {
   });
 
   ws.on("npc_activated", (msg) => {
+    debugLog(`npc_activated: ${msg.npc} (unmute)`);
     // 解除静音(旧 NPC 的音频已被 npc_stop_audio + setMuted(true) 阶段静音)
     audio.setMuted(false);
     setActiveNpc(msg.npc);
   });
   // 服务端切换 NPC 时,先发这个 → 静音 + 停止所有正在播放的 source,
   // 等 npc_activated 到达再解除静音。这样能彻底杜绝旧 NPC 的尾巴音频。
-  ws.on("npc_stop_audio", () => audio.setMuted(true));
-  ws.on("transcript", (msg) => transcript.add(msg.role, msg.text, msg.round));
-  ws.on("audio_chunk", (msg) => audio.playAudio(msg.data));
+  ws.on("npc_stop_audio", () => {
+    debugLog(`npc_stop_audio (mute+stop)`);
+    audio.setMuted(true);
+  });
+  ws.on("transcript", (msg) => {
+    debugLog(`transcript [${msg.role}]: ${msg.text.slice(0, 40)}${msg.text.length > 40 ? "..." : ""}`);
+    transcript.add(msg.role, msg.text, msg.round);
+  });
+  ws.on("audio_chunk", (msg) => {
+    _recvChunks++;
+    // NPC 切换时重置计数
+    if (_recvNpc !== msg.npc) {
+      debugLog(`audio RECV switch: ${_recvNpc || "(none)"} -> ${msg.npc}`);
+      _recvNpc = msg.npc;
+      _recvChunks = 1;
+    }
+    if (_recvChunks === 1 || _recvChunks % 10 === 1) {
+      debugLog(`audio RECV #${_recvChunks} from ${msg.npc} b64len=${msg.data.length}`);
+    }
+    audio.playAudio(msg.data);
+  });
   ws.on("evaluator_hint", (msg) => hintBar.add(msg));
   ws.on("session_ended", () => {
     window.location.href = "./index.html";

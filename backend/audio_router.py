@@ -35,8 +35,8 @@ class AudioRouter:
         if self.active_npc and self.active_npc != npc_id:
             old = self._sessions[self.active_npc]
             old.is_active = False
-            await old.client.cancel_response()
             logger.info(f"AudioRouter: deactivated {self.active_npc} (response cancelled)")
+            await old.client.cancel_response()
 
         # 新的激活
         new = self._sessions[npc_id]
@@ -46,6 +46,10 @@ class AudioRouter:
 
         # 注入共享上下文(让 NPC 知道对方/调解员说了什么)
         if context_summary:
+            logger.debug(
+                f"AudioRouter: injecting {len(context_summary)} chars "
+                f"of context to {npc_id}"
+            )
             await new.inject_shared_context(context_summary)
 
     async def feed_mediator_audio(self, pcm_bytes: bytes) -> None:

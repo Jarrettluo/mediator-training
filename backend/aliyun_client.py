@@ -124,6 +124,7 @@ class AliyunClient:
         if not self.ws:
             return
         try:
+            logger.debug("Aliyun -> response.cancel")
             await self.ws.send(json.dumps({"type": "response.cancel"}))
         except Exception as e:
             logger.debug(f"cancel_response failed (non-fatal): {e}")
@@ -157,6 +158,7 @@ class AliyunClient:
         if not self.ws:
             return
         try:
+            logger.debug("Aliyun -> input_audio_buffer.commit + response.create")
             await self.ws.send(json.dumps({"type": "input_audio_buffer.commit"}))
             await self.ws.send(json.dumps({
                 "type": "response.create",
@@ -211,10 +213,14 @@ class AliyunClient:
         elif event_type in ("response.audio_transcript.done", "conversation.item.input_audio_transcription.completed"):
             text = event.get("transcript", event.get("text", ""))
             role = "assistant" if "response" in event_type else "user"
+            if text:
+                logger.debug(f"Aliyun transcript ({role}): {text[:80]}")
             if text and self._callbacks["on_transcript"]:
                 await self._callbacks["on_transcript"](role, text)
 
         elif event_type == "response.done":
+            status = event.get("response", {}).get("status", "?")
+            logger.debug(f"Aliyun response.done status={status}")
             if self._callbacks["on_response_done"]:
                 await self._callbacks["on_response_done"]()
 

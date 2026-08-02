@@ -153,6 +153,10 @@ export class AudioManager {
     const now = this.playbackContext.currentTime;
     const startAt = Math.max(now, this._nextPlayTime);
     const endAt = startAt + audioBuffer.duration;
+    // 调试日志:检测 now > nextPlayTime 的情况(意味着游标已落后,可能产生拼接缝/叠音)
+    if (window.__FE_AUDIO_DEBUG && startAt > now + 0.05) {
+      console.warn(`[FE audio] playAudio scheduled late: now=${now.toFixed(3)} startAt=${startAt.toFixed(3)} (Δ=${(startAt - now).toFixed(3)}s)`);
+    }
 
     const source = this.playbackContext.createBufferSource();
     source.buffer = audioBuffer;
