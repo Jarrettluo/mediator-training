@@ -49,8 +49,16 @@ export class AudioManager {
     this.recordedChunks = [];
 
     if (!this.audioContext) {
-      this.audioContext = new AudioContext({ sampleRate: 16000 });
+      try {
+        this.audioContext = new AudioContext({ sampleRate: 16000 });
+      } catch {
+        // 设备不支持 16kHz(如某些手机),回退到原生采样率 + 下采样
+        this.audioContext = new AudioContext();
+      }
     }
+    const actualSampleRate = this.audioContext.sampleRate;
+    const needsDownsample = actualSampleRate !== 16000;
+
     const source = this.audioContext.createMediaStreamSource(stream);
     const processor = this.audioContext.createScriptProcessor(4096, 1, 1);
     source.connect(processor);
@@ -60,16 +68,16 @@ export class AudioManager {
     const silentSink = this.audioContext.createGain();
     silentSink.gain.value = 0;
     processor.connect(silentSink);
-    // silentSink 不再连 destination —— 它是个"断开"的逻辑节点
 
     this._processor = processor;
     this._source = source;
     this._stream = stream;
     this._silentSink = silentSink;
     this._recordingStartAt = performance.now();
+    this._actualSampleRate = actualSampleRate;
 
     processor.onaudioprocess = (e) => {
-      const inputData = e.inputBuffer.getChannelData(0);
+      let inputData = e.inputBuffer.getChannelData(0);
 
       // --- 回声抑制:NPC 在播音期间丢弃麦克风数据 ---
       if (this._echoSuppression) {
@@ -77,18 +85,21 @@ export class AudioManager {
           this._lastPlaybackEndAt = performance.now();
           return;
         }
-        // NPC 停止后 500ms 内的残余回声仍可能混入,继续抑制
         if (performance.now() - this._lastPlaybackEndAt < 500) {
           return;
         }
-        // 切换 NPC 期间 _isMuted=true,丢弃一切
         if (this._isMuted) return;
       } else {
-        // --- 噪声门(耳机模式):低能量音频视为回声/底噪,丢弃 ---
+        // --- 噪声门(耳机模式) ---
         let energy = 0;
         for (let i = 0; i < inputData.length; i++) energy += Math.abs(inputData[i]);
         energy /= inputData.length;
         if (energy < this._noiseGateThreshold) return;
+      }
+
+      // 下采样到 16kHz(如果设备采样率不是 16kHz)
+      if (needsDownsample) {
+        inputData = downsampleTo16k(inputData, actualSampleRate);
       }
 
       const pcm16 = floatToPCM16(inputData);
@@ -175,6 +186,29 @@ function floatToPCM16(float32Array) {
     view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
   }
   return new Uint8Array(buffer);
+}
+
+/** 把任意采样率的 Float32 数据降采样到 16kHz(取平均)。*/
+function downsampleTo16k(buffer, inputRate) {
+  if (inputRate === 16000) return buffer;
+  const ratio = inputRate / 16000;
+  const newLen = Math.round(buffer.length / ratio);
+  const result = new Float32Array(newLen);
+  let offsetResult = 0;
+  let offsetBuffer = 0;
+  while (offsetResult < newLen) {
+    const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+    let accum = 0;
+    let count = 0;
+    for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+      accum += buffer[i];
+      count++;
+    }
+    result[offsetResult] = count > 0 ? accum / count : 0;
+    offsetResult++;
+    offsetBuffer = nextOffsetBuffer;
+  }
+  return result;
 }
 
 export function pcmBytesToBase64(uint8Array) {
