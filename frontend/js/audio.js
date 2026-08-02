@@ -133,6 +133,7 @@ export class AudioManager {
     if (this._isMuted) return;
     if (!this.playbackContext) {
       this.playbackContext = new AudioContext({ sampleRate });
+      this._nextPlayTime = 0;  // 下一个 chunk 的播放起始时间(AudioContext.currentTime 单位)
     }
     const binary = atob(base64Audio);
     const bytes = new Uint8Array(binary.length);
@@ -147,6 +148,12 @@ export class AudioManager {
       channel[i] = view.getInt16(i * 2, true) / 32768;
     }
 
+    // 关键:用 nextPlayTime 游标串行调度。
+    // 不传 when 就 start() 等于从 currentTime 起播,多个 chunk 同时并发 → 叠音。
+    const now = this.playbackContext.currentTime;
+    const startAt = Math.max(now, this._nextPlayTime);
+    const endAt = startAt + audioBuffer.duration;
+
     const source = this.playbackContext.createBufferSource();
     source.buffer = audioBuffer;
     source.connect(this.playbackContext.destination);
@@ -154,12 +161,14 @@ export class AudioManager {
     source.onended = () => {
       const idx = this._activeSources.indexOf(source);
       if (idx >= 0) this._activeSources.splice(idx, 1);
-      // 没有 source 在播了,记录结束时间用于 500ms 余音抑制
       if (this._activeSources.length === 0) {
+        // 所有已调度的 chunk 都播完了,记录结束时间用于 500ms 余音抑制
         this._lastPlaybackEndAt = performance.now();
       }
     };
-    source.start();
+    source.start(startAt);
+    // 推进游标:下一 chunk 紧接本次 chunk 结束
+    this._nextPlayTime = endAt;
   }
 
   /** 立即停止所有正在播放的音频(切换 NPC / 打断时调用)。*/
@@ -168,6 +177,8 @@ export class AudioManager {
       try { src.stop(); } catch { /* 已经停了 */ }
     }
     this._activeSources = [];
+    // 重置播放游标,否则下次播放会试图在"过去"调度
+    if (this.playbackContext) this._nextPlayTime = this.playbackContext.currentTime;
     this._lastPlaybackEndAt = performance.now();
   }
 
