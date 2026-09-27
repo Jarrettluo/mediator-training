@@ -255,6 +255,25 @@ function previewText(pocket) {
 }
 
 /**
+ * 麦克风在当前环境不可用的原因；可用时返回 null。
+ *
+ * 为什么要提前判断：非安全上下文（`http://` + 非 localhost，例如局域网 IP
+ * 或公网 IP）下浏览器会把 `navigator.mediaDevices` **整个隐藏**，`start()`
+ * 只会抛一句英文 `TypeError: Cannot read properties of undefined`，看起来
+ * 像代码 bug。这是部署到服务器时最常见的一次性坑，值得直说。
+ */
+function micBlockedReason() {
+  if (!window.isSecureContext) {
+    return "当前页面不是安全上下文。浏览器只在 HTTPS 或 localhost 下提供麦克风，"
+      + `而本页是 ${window.location.origin}。`;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return "当前浏览器没有提供 getUserMedia 接口。";
+  }
+  return null;
+}
+
+/**
  * 一次性"开始谈话"蒙层。
  *
  * 为什么必须有：AudioContext 必须在**用户手势的同步段**里创建 + resume，
@@ -264,6 +283,14 @@ function previewText(pocket) {
  * 这不是"按住说话"回来了 —— 整个对话过程仍然零操作，只是开场点一次。
  */
 function showStartOverlay() {
+  // 环境根本给不了麦克风时，别让用户白点一次再收到一句英文报错
+  const blocked = micBlockedReason();
+  if (blocked) {
+    debugLog(`mic blocked: ${blocked}`);
+    showPermissionOverlay(blocked, "请改用 HTTPS 访问，或通过 localhost 打开。");
+    return;
+  }
+
   const overlay = document.createElement("div");
   overlay.className = "permission-overlay";
 
@@ -297,17 +324,17 @@ function showStartOverlay() {
   });
 }
 
-function showPermissionOverlay(msg) {
+function showPermissionOverlay(msg, hint = "请在浏览器设置中允许麦克风权限后刷新页面。") {
   const $overlay = document.createElement("div");
   $overlay.className = "permission-overlay";
   const $content = document.createElement("div");
   $content.className = "permission-overlay__content";
   const h3 = document.createElement("h3");
-  h3.textContent = "需要麦克风权限";
+  h3.textContent = "麦克风不可用";
   const p1 = document.createElement("p");
   p1.textContent = msg;
   const p2 = document.createElement("p");
-  p2.textContent = "请在浏览器设置中允许麦克风权限后刷新页面。";
+  p2.textContent = hint;
   $content.append(h3, p1, p2);
   $overlay.appendChild($content);
   document.body.appendChild($overlay);
