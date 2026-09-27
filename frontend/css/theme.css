@@ -48,9 +48,6 @@
   --text-lg: 19px;
   --text-xl: 28px;
 
-  --avatar-size: 88px;
-  --mic-size: 76px;
-
   /* 训练页角色配色（仅训练页使用，不污染其他页面的既有 token）*/
   --consumer-500: #e8834a;
   --consumer-100: #fdeee5;
@@ -72,10 +69,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 全局兜底:任何元素只要带 hidden 属性就强制 display:none,
-   防止自定义 .avatar-btn__placeholder { display: flex } 之类的
-   display 规则把元素显示出来。avatar-button.js 的 img 与 placeholder
-   同时叠加在 avatar-btn__circle 里就是这个原因。 */
+/* 全局兜底:任何元素只要带 hidden 属性就强制 display:none。
+   CSS 里的 display 规则会盖过 hidden 属性的默认样式,所以一个
+   `display: flex/grid` 的元素被置 hidden 后并不会真的隐藏 ——
+   组件自己的样式(包括训练页的 .chat-empty / .modal-overlay)靠这条兜住。 */
 [hidden] { display: none !important; }
 
 html,

@@ -11,7 +11,7 @@ function escapeHtml(s) {
 
 const roleLabels = {
   mediator: "调解员", consumer: "消费者", operator: "经营者",
-  evaluator_hint: "评委提示", round_transition: "回合推进",
+  round_transition: "回合推进",
 };
 
 function renderHeader() {
