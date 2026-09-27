@@ -48,9 +48,13 @@ curl -s -X POST http://localhost:8000/api/sessions \
 
 ### 3. 麦克风权限
 - [ ] 首次点「开始谈话」,浏览器弹出权限询问
-- [ ] 拒绝后,显示权限遮罩「需要麦克风权限」
+- [ ] 拒绝后,显示遮罩「麦克风不可用」并附权限提示
 - [ ] 允许后,后端日志开始出现 `RECV audio_chunk ... bytes=1280`
 - [ ] 后端日志的 worklet 诊断：`init` 收到、`frames` 递增
+
+> **用 `http://` + 非 localhost 打开时（局域网 IP / 公网 IP），浏览器会把麦克风接口
+> 整个隐藏。** 此时训练页会直接显示「麦克风不可用：当前页面不是安全上下文」——
+> 这不是代码 bug，只能改用 HTTPS 或从 localhost 打开（见「服务器 / 远程访问」）。
 
 ### 4. 连续采集 + 半双工门控
 - [ ] 不需要按任何按钮，直接说话就会被采集（不再有 PTT）
@@ -118,13 +122,61 @@ curl -s -X POST http://localhost:8000/api/sessions \
 | 4 | 切标签手感 | 手机窄屏下两个标签是否够点，预览文字有无溢出 |
 | 5 | HTTPS | 手机 `getUserMedia` 需要安全上下文。用 `scripts/gen_https_cert.py` 生成证书后以 `--ssl-keyfile/--ssl-certfile` 起 uvicorn，访问 `:8443` |
 
+## 服务器 / 远程访问
+
+**手机端必须有 HTTPS，否则麦克风完全不可用。** `http://<局域网IP>:8000` 是不安全
+上下文，浏览器不给 `getUserMedia`（训练页会直接提示「麦克风不可用」，不是权限问题）。
+`localhost` 是例外，所以桌面本机调试用 http 没问题。
+
+自签证书 + 8443（`CORS` 已放行该端口）：
+
+```bash
+python scripts/gen_https_cert.py          # 生成 → backend/certs/
+cd "C:/Project/python/消费者调解/backend"
+PYTHONPATH="C:/Project/python/消费者调解" ../.venv/Scripts/python.exe \
+  -m uvicorn main:app --host 0.0.0.0 --port 8443 \
+  --ssl-keyfile certs/key.pem --ssl-certfile certs/cert.pem
+```
+
+手机访问 `https://<局域网IP>:8443/`，首次会提示证书不受信任，选择继续。
+
+> **部署到公网服务器时**：不要用自签证书（浏览器会硬拦），用真实域名的证书
+> （Let's Encrypt / 云厂商证书），或在前置 nginx 上终止 TLS 再转发到 8000。
+> 前端 WebSocket 会按页面协议自动选 `ws:`/`wss:`（`frontend/js/ws.js:23`），无需改配置。
+
+## 探针验证（Task 2 / Task 3，用完即删）
+
+两个只在真机上能跑的验证。**探针页不参与生产路径**，结论出来后就删掉。
+
+```bash
+./scripts/probe_worklet.sh                # 建会话 + 假麦克风开探针页（默认 8000）
+```
+
+**A. AudioWorklet 全链路** —— 探针页上核对三处：`init 消息` 变为绿色「已收到」、
+`worklet frames` 持续递增、`本地已发 chunk` 持续递增；再看后端日志出现
+`RECV audio_chunk ... bytes=1280`。三项齐了才算通。
+
+**B. ASR delta 事件** —— 去掉 `--use-fake-device-for-media-stream` 用真麦克风说话，
+然后在后端日志里数事件：
+
+```bash
+grep -o "Aliyun event: type=[a-z_.]*" <后端日志> | sort | uniq -c | sort -rn
+```
+
+结论已由官方协议文档确认为「会下发」，详见 `docs/reference/asr-delta-verification.md`。
+
 ## 已知限制
 - 暂未实现 AI 训练点评(后续版本)
 - 暂未实现多剧本(MVP 只 1 个)
 - 拟真插画头像可能缺失,使用 initials 头像降级
-- **评委角色已移除**（v2 改为「消费者 / 经营者」两方）。`EvaluatorAgent` 仍在后端构造，
-  但 `evaluator_hint` 整条下发链路是断的，前端也已不再监听
+- **评委角色已移除**（v2 改为「消费者 / 经营者」两方）。`EvaluatorAgent` 类及其模块已删除，
+  `main.py` 不再构造它；只剩 `case_loader.py` 解析 `EvaluatorRule` / `evaluator_rules`
+  而**没有任何消费方**，属待清理的残留
 - **阿里云连接断开后无重连**：`AliyunClient._recv_loop` 收到 `ConnectionClosed` 只
   `break` 并打 warning，`is_active` 不回滚，后续音频静默丢失
-- **初始回合推进依赖剧本的 `turn_detection`**：`commit_and_respond` 已随 PTT 删除，
-  剧本若仍配 `"manual"`（映射为 `None`），NPC 不会自动响应
+- **回合推进依赖剧本的 `turn_detection` 必须是 `server_vad`**：`commit_and_respond` 已随
+  PTT 删除，唯一能触发响应的是阿里云自动判停。配 `"manual"`（映射为 `None`）会两边都没有
+  —— NPC 不回应，且调解员的转写也不会出现（音频缓冲从未被提交）。当前两个 NPC 均为
+  `server_vad`，`silence_duration_ms: 800`
+- **`smart_turn` 是另一条路径**（映射为 `{"type":"smart_turn"}`），语义与 `server_vad`
+  不同，本用例未验证过

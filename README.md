@@ -15,7 +15,7 @@
 - 后端: Python 3.10+ / FastAPI / SQLite (直接 sqlite3,无 ORM)
 - 实时语音: 阿里云 Qwen-Audio Realtime (qwen-audio-3.0-realtime-flash)
 - 前端: 纯 HTML/CSS/JS (无构建步骤) / PWA
-- 测试: 后端 pytest + pytest-asyncio (56 个) / 前端 node 原生 runner (40 个)
+- 测试: 后端 pytest + pytest-asyncio (56 个) / 前端 node 原生 runner (54 个)
 
 ## 项目结构
 
@@ -90,7 +90,7 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -v
 node --test "frontend/js/**/*.test.mjs"
 ```
 
-期望: 后端 56 passed,前端 40 passed
+期望: 后端 56 passed,前端 54 passed
 
 > 前端测试**不能传目录**（`node --test frontend/js/components` 在本机 Node 24 上会把
 > 目录当成 CJS 入口解析，报 `Cannot find module`），必须用 glob 或显式文件路径。
@@ -114,6 +114,16 @@ node --test "frontend/js/**/*.test.mjs"
 
 **Q: 麦克风权限被拒怎么办?**
 A: 在浏览器地址栏左侧的锁图标 → 重置权限 → 刷新页面。
+
+**Q: 训练页提示「麦克风不可用：当前页面不是安全上下文」?**
+A: 你用的是 `http://` 且非 `localhost`(例如局域网 IP)。浏览器只在 HTTPS 或 localhost 下
+提供麦克风接口,这是浏览器的硬性限制,不是权限问题。用 `scripts/gen_https_cert.py`
+生成自签证书后以 `--ssl-keyfile/--ssl-certfile --port 8443` 起 uvicorn,或从 localhost 访问。
+详见 `scripts/qa_manual.md` 的「服务器 / 远程访问」。
+
+**Q: 改了 JS/CSS,刷新页面却还是旧界面?**
+A: 若有旧副本残留,长按刷新按钮选「清空缓存并硬性重新加载」,或用无痕窗口。
+后端已对静态资源统一发 `Cache-Control: no-cache`,正常情况下普通刷新即可拿到新版本。
 
 **Q: NPC 没回应?**
 A: 依次检查:1) `.env` 中 `DASHSCOPE_API_KEY` 是否正确;2) 剧本里

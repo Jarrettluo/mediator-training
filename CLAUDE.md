@@ -38,7 +38,7 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 # 单个测试
 PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/test_case_loader.py::test_name -v
 
-# 前端(40 个,node 原生 test runner,无依赖)
+# 前端(54 个,node 原生 test runner,无依赖)
 node --test "frontend/js/**/*.test.mjs"
 ```
 
@@ -196,6 +196,11 @@ transcript 在 `TranscriptLog.append()` 时**实时双写**(内存 + SQLite),不
   那句转写可能在切换之后才到达,用 `state.active` 会把它放进错误的对话对象里。
 - Service Worker 网络优先,`/api/` 与 ws 请求不缓存;缓存版本号在 `service-worker.js` 的
   `CACHE_VERSION`,改动前端资源后需要**手动提升版本号**,否则用户拿到旧缓存。
+- **静态资源由 `main.py` 的 HTTP 中间件统一发 `Cache-Control: no-cache`**(非 `/api/` 路径)。
+  `FileResponse` / `StaticFiles` 默认只发 `etag` + `last-modified`,浏览器会按启发式新鲜度
+  复用旧副本、**连请求都不发** —— 表现为「导航拿到新 HTML,子资源还是旧的 JS/CSS」,
+  也就是"改完刷新还是旧界面"。不要把这个头删掉;想省掉这次中间件开销,得先确认
+  部署时另有版本化文件名(本项目没有构建步骤,没有)。
 - 全局有 `[hidden] { display: none !important }` 兜底(theme.css)。CSS 的 `display` 规则会盖过
   `hidden` 属性的默认样式,所以 `display: flex/grid` 的元素被置 `hidden` 后不会真的隐藏 ——
   组件自己的 `.chat-empty` / `.modal-overlay` 都靠这条兜住。
@@ -210,14 +215,19 @@ transcript 在 `TranscriptLog.append()` 时**实时双写**(内存 + SQLite),不
   监听、历史页的角色标签都已删。但 `case_loader.py` 仍在解析 `evaluator_rules` 与 `EvaluatorRule`
   ——**没有任何消费方**。不影响运行,但读代码时容易误判成"评委还在工作"。
 - **`turn_detection` 配错会让 NPC 完全不响应。** PTT 删除后唯一能触发响应的是阿里云的自动判停,
-  所以剧本必须配 `"server_vad"`;`"manual"`(→ `None`)等于两边都没有。当前剧本仍需切换(计划 Task 3)。
-- **调解员转写的流式回显依赖 `conversation.item.input_audio_transcription.delta` 事件是否下发**,
-  该事件尚未验证。若不下发,底部 ASR 回显会退化为「整段一次性出现」——功能不坏,但没有逐字效果。
-  结论将记录在 `docs/reference/asr-delta-verification.md`(计划 Task 3 产出,尚未创建)。
+  所以剧本必须配 `"server_vad"`;`"manual"`(→ `None`)等于两边都没有 —— NPC 不回应,且调解员的
+  转写也不会出现(音频缓冲从未被提交),整页看起来就是坏的。两个 NPC 现已切到 `server_vad`。
+  另有 `"smart_turn"` 分支(映射为 `{"type":"smart_turn"}`),语义不同,本用例未验证过。
+- **调解员转写的流式回显**:`conversation.item.input_audio_transcription.delta` 已由官方协议文档
+  确认会下发(见 `docs/reference/asr-delta-verification.md`),真机抽验仍建议做一次。
+  若实际不下发,底部 ASR 回显退化为「整段一次性出现」,功能不坏、**不需要改代码**。
 - 仓库里有自签证书生成脚本、CORS 也放行了 `:8443`,但**没有 HTTPS 启动入口**;
   手机端 `getUserMedia` 需要安全上下文,目前得自己带 `--ssl-keyfile/--ssl-certfile` 起 uvicorn。
+  非安全上下文下 `training.js` 会直接显示「麦克风不可用」并说明原因,不再抛英文 TypeError。
 - 阿里云连接断开后无重连:`AliyunClient._recv_loop` 收到 `ConnectionClosed` 只是 `break` 并打 warning,
   `is_active` 状态不回滚,后续音频静默丢失。
-- **前端 `ws.js` 的 `_dispatch` 把所有 handler 抛出的异常都冒泡到 `onmessage` 的 `catch` 里,
-  统一打成 `"WS parse error"`。** 于是真实的 handler bug(例如某个 DOM API 不存在)会伪装成
-  JSON 解析失败,排查时极易被带偏。应当把两者分开报告。
+- **训练页(`js/pages/training.js`)没有自动化测试** —— 它是页面级模块,`init()` 在导入时就跑,
+  需要一整套 DOM/AudioContext/WebSocket 打桩才能测。目前靠 `scripts/qa_manual.md` 的手工清单兜。
+  改动它时请至少手工过一遍第 2/4/5 节。
+- 后端会下发一个前端未注册的 `pong`(应答早前的心跳设计)。前端 `_dispatch` 对未注册类型静默忽略,
+  所以无影响,但读协议时容易以为漏了 handler。

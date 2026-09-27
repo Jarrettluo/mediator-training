@@ -300,7 +300,7 @@ git commit -m "feat(audio): 新增流式重采样与 40ms 聚合的纯函数层"
 第 3 项要求「非零字节」**且**「后端确实收到」双重确认。前端打印 SEND 不等于后端收到了，
 必须去后端日志里核对。
 
-- [ ] **Step 1: 在 `audio-capture.js` 末尾追加 AudioCapture 类**
+- [x] **Step 1: 在 `audio-capture.js` 末尾追加 AudioCapture 类**
 
 ```js
 /** 连续采集：麦克风 → AudioWorklet → 16k 重采样 → 40ms 聚合 → onChunk(PCM16)。 */
@@ -432,7 +432,7 @@ export class AudioCapture {
 }
 ```
 
-- [ ] **Step 2: 建探针页**
+- [x] **Step 2: 建探针页**
 
 创建 `frontend/probe-worklet.html`：
 
@@ -585,7 +585,7 @@ export function pcmBytesToBase64(uint8Array) {
 }
 ```
 
-- [ ] **Step 3: 给探针页加静态路由**
+- [x] **Step 3: 给探针页加静态路由**
 
 修改 `backend/main.py`，在 `@app.get("/session.html")` 之前插入（**临时，Task 15 删除**）：
 
@@ -595,7 +595,7 @@ export function pcmBytesToBase64(uint8Array) {
         return FileResponse(FRONTEND_DIR / "probe-worklet.html")
 ```
 
-- [ ] **Step 4: 启动后端并建会话**
+- [x] **Step 4: 启动后端并建会话**
 
 ```bash
 cd "C:/Project/python/消费者调解/backend"
@@ -614,7 +614,7 @@ curl -s -X POST http://localhost:8000/api/sessions \
 记下返回的 `session_id`。**注意：这一步会立刻打开真实阿里云连接，闲置约 180 秒会被服务端断开，
 所以拿到 id 后要马上做下一步。**
 
-- [ ] **Step 5: 用假麦克风打开探针页并核对三项**
+- [ ] **Step 5: 用假麦克风打开探针页并核对三项** ⛔ **需要真机，未执行。**
 
 Chromium 启动（假麦克风会产生持续的测试音，`rms` 应明显非零）：
 
@@ -642,7 +642,7 @@ DEBUG:backend.main:[xxxxxxxx] RECV audio_chunk from mediator #11 bytes=1280 -> c
 - `bytes=0` 或日志完全不出现 → **不通过**；
 - 前端在涨、后端没日志 → **不通过**（说明 WS 那条路断了，不是 worklet 的问题）。
 
-- [ ] **Step 6: 记录结论并提交**
+- [ ] **Step 6: 记录结论并提交** ⛔ **结论待 Step 5 的真机观测填入；代码已随 `f73c663` 提交。**
 
 在 `docs/reference/audio-worklet-verification.md` 写下：日期、sampleRate、chunk 字节数、
 消息速率（chunk 数 / 秒）、三项是否全过。若失败，写下失败在哪一项以及前端/后端各自的表现。
@@ -681,7 +681,7 @@ git commit -m "test(audio): AudioWorklet 连续采集全链路探针与验证记
 **一份给真机验收用的结论**——如果 delta 确实不下发，7.4 的真机验收就不能把「边说边出字」
 列为通过标准。
 
-- [ ] **Step 1: 把两个 NPC 的 turn_detection 改成 server_vad**
+- [x] **Step 1: 把两个 NPC 的 turn_detection 改成 server_vad**
 
 编辑 `scripts/case_art_closure/npcs/consumer.json`，把
 
@@ -700,7 +700,7 @@ git commit -m "test(audio): AudioWorklet 连续采集全链路探针与验证记
 （`aliyun_client.py:86-87` 的映射不变，`server_vad` 会被映射成
 `{"type":"server_vad","threshold":0.5,"silence_duration_ms":800}`。）
 
-- [ ] **Step 2: 重启后端，用真麦克风打开探针页**
+- [ ] **Step 2: 重启后端，用真麦克风打开探针页** ⛔ **需要真机，未执行。**
 
 按 Task 2 Step 4 的方式重启并新建会话，然后**不带 `--use-fake-device-for-media-stream`**
 启动 Chrome（要用真麦克风说话）：
@@ -714,7 +714,7 @@ git commit -m "test(audio): AudioWorklet 连续采集全链路探针与验证记
 点「开始采集」，对着麦克风说一句完整的话（例如「王女士您好，我是本次调解的调解员」），
 等约 3 秒让它判停。
 
-- [ ] **Step 3: 在后端日志里找该事件**
+- [ ] **Step 3: 在后端日志里找该事件** ⛔ **需要真机，未执行。**
 
 ```bash
 grep -n "input_audio_transcription" backend.log
@@ -728,7 +728,7 @@ grep -n "input_audio_transcription" backend.log
 grep -o "Aliyun event: type=[a-z_.]*" backend.log | sort | uniq -c
 ```
 
-- [ ] **Step 4: 把结论写进文档并提交**
+- [x] **Step 4: 把结论写进文档并提交**
 
 创建 `docs/reference/asr-delta-verification.md`，必须包含：
 
@@ -3579,3 +3579,42 @@ git commit -m "chore: 删除验证探针，更新 QA 手册与项目文档"
 - `micBar.setActive/setEcho/setEchoIdle/setPaused` → `training.js` ✓
 - 后端 `transcript.npc` → `training.js` 的 `msg.npc` ✓
 - 后端 `npc_response_done.npc` → `training.js` 的 `msg.npc` ✓
+
+---
+
+## 剩余人工验证（本机无法完成，移交到服务器测试）
+
+**代码已全部落地**（后端 56 / 前端 54 测试通过）。剩下这 4 项只能在真机或真服务器上做。
+
+### 先满足环境条件
+
+- **HTTPS（或 localhost）。** `http://<局域网IP>:8000` 与 `http://<公网IP>:8000` 都是不安全
+  上下文，浏览器**不会提供麦克风接口** —— 训练页会直接显示「麦克风不可用：当前页面不是安全
+  上下文」。这是浏览器硬性限制，不是 bug。做法见 `scripts/qa_manual.md` 的「服务器 / 远程访问」。
+- **建会话后 180 秒内开口。** `POST /api/sessions` 立刻打开 2 条阿里云 WebSocket，闲置约
+  180 秒被服务端断开，后端没有重连逻辑。
+- `.env` 里有有效的 `DASHSCOPE_API_KEY`。
+
+### 清单
+
+| # | 验证项 | 怎么做 | 通过标准 | 对应步骤 |
+|---|---|---|---|---|
+| 1 | AudioWorklet 全链路 | `./scripts/probe_worklet.sh`，探针页点「开始采集」 | 探针页三项全绿（`init` 收到 / `frames` 递增 / `chunk` 递增）**且**后端日志出现 `RECV audio_chunk ... bytes=1280` | Task 2 Step 5 |
+| 2 | ASR delta 是否下发 | 去掉 `--use-fake-device-for-media-stream`，真麦克风说一句完整的话 | 日志出现 `conversation.item.input_audio_transcription.delta`；底部回显逐字增长 | Task 3 Step 2–3 |
+| 3 | 训练页端到端 | 从首页点进案例，按 `scripts/qa_manual.md` 第 2/4/5/6 节逐条过 | 见该文件清单 | Task 13 Step 5、Task 15 Step 5 |
+| 4 | 真机手感 | `scripts/qa_manual.md` 的「真机」表格 | 回声 / 判停手感 / 半双工切换 / 标签手感 / HTTPS | Task 15 Step 5 |
+
+### 验证通过后要做的收尾（⛔ 尚未执行）
+
+- **Task 15 Step 1：删探针。** 被上表 1、2 阻塞 —— 探针页与 `probe_worklet.sh` 正是这两项
+  唯一的验证手段，验证完成前不能删。删完记得同时移除 `backend/main.py` 的
+  `/probe-worklet.html` 路由。
+- 用真机观测结果补 `docs/reference/asr-delta-verification.md` 的「真机抽验步骤」小节
+  （当前结论基于官方协议文档，已足够支撑开发；真机抽验仍建议做一次）。
+
+### 已知的残留风险（不阻塞验证）
+
+- `js/pages/training.js` 是页面级模块，`init()` 在导入时即执行，**没有自动化测试**；
+  它的接线（WS 分流、门控、未读角标）只由手工清单覆盖。
+- `case_loader.py` 仍在解析 `EvaluatorRule` / `evaluator_rules`，**没有任何消费方**，
+  属待清理的残留。
