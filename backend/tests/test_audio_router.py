@@ -103,13 +103,20 @@ async def test_feed_audio_ignored_when_no_active(two_sessions):
 
 
 @pytest.mark.asyncio
-async def test_interrupt_active_cancels_current_response(two_sessions):
-    """PTT 按下时应在上游取消当前 NPC 的生成。"""
+async def test_set_active_does_not_cancel_previous_npc(two_sessions):
+    """切换 NPC 时不打断旧 NPC —— 打断的根源就是这里调 cancel_response()。"""
     router = AudioRouter(two_sessions)
     await router.set_active("consumer")
 
-    interrupted = await router.interrupt_active()
+    await router.set_active("operator")
 
-    assert interrupted == "consumer"
-    two_sessions["consumer"].client.cancel_response.assert_awaited_once()
-    two_sessions["operator"].client.cancel_response.assert_not_called()
+    consumer = two_sessions["consumer"]
+    assert consumer.client.cancel_response.await_count == 0
+    assert consumer.is_active is False
+    assert two_sessions["operator"].is_active is True
+
+
+@pytest.mark.asyncio
+async def test_interrupt_active_is_gone():
+    """PTT 移除后 interrupt_active 失去调用方，应一并删除。"""
+    assert not hasattr(AudioRouter, "interrupt_active")

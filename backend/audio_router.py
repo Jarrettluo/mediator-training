@@ -31,12 +31,12 @@ class AudioRouter:
         if npc_id not in self._sessions:
             raise ValueError(f"NPC {npc_id} not found in router")
 
-        # 旧的设为非激活,并取消它的 in-flight 响应(避免语音继续 stream 造成叠加)
+        # 旧的设为非激活 —— 音频隔离靠 is_active，不靠 cancel_response()。
+        # 这里刻意不取消旧 NPC 的响应：让它把当前这句说完，文本落到自己的标签计未读。
         if self.active_npc and self.active_npc != npc_id:
             old = self._sessions[self.active_npc]
             old.is_active = False
-            logger.info(f"AudioRouter: deactivated {self.active_npc} (response cancelled)")
-            await old.client.cancel_response()
+            logger.info(f"AudioRouter: deactivated {self.active_npc} (let it finish)")
 
         # 新的激活
         new = self._sessions[npc_id]
@@ -61,16 +61,3 @@ class AudioRouter:
         if not self.active_npc:
             return
         await self._sessions[self.active_npc].feed_audio(pcm_bytes)
-
-    async def interrupt_active(self) -> Optional[str]:
-        """打断当前激活 NPC 的生成(PTT 按下 / 主动切换时调用)。
-
-        Returns:
-            被打断的 npc_id,或 None
-        """
-        if not self.active_npc:
-            return None
-        old = self._sessions[self.active_npc]
-        logger.info(f"AudioRouter: interrupt {self.active_npc}")
-        await old.client.cancel_response()
-        return self.active_npc

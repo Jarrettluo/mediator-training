@@ -320,18 +320,14 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 logger.info(
                     f"[{session_id[:8]}] SWITCH {old_npc} -> {npc_id}"
                 )
-                # 冻结旧 NPC 字幕(其后续 transcript_delta / transcript 都不再下发/落库)
-                if old_npc and old_npc != npc_id:
-                    ctx.suppress_npc_transcript(old_npc)
-                # 生成共享上下文摘要
+                # 生成共享上下文摘要(让新 NPC 知道刚才别人说了什么)
                 summary = log.get_summary_for_npc(npc_id)
-                # 1) 通知客户端立刻停止当前 NPC 残留音频
+                # 1) 通知客户端立刻静音 —— 旧 NPC 的音频仍在 stream，
+                #    但前端不该再听到（它的整段文本稍后会作为未读出现）。
                 await ws.send_json({"type": "npc_stop_audio"})
                 # 2) 先更新前端激活标记 —— _on_npc_audio 会丢弃旧 NPC 的尾巴
-                #    (必须在 router.set_active 之前,这样旧 NPC 的 cancel 还未生效
-                #     时收到的 in-flight audio_chunk 也能被丢掉)
                 ctx._frontend_active_npc = npc_id
-                # 3) 切换路由器:取消旧 NPC 响应 + 注入上下文给新 NPC + 触发响应
+                # 3) 切换路由器:不取消旧 NPC 响应 + 注入上下文 + 触发新 NPC 响应
                 await router.set_active(npc_id, context_summary=summary)
                 # 4) 客户端解除静音
                 await ws.send_json({"type": "npc_activated", "npc": npc_id})
