@@ -27,12 +27,17 @@ export class TrainingWS {
       console.log("WS connected");
     };
     this.ws.onmessage = (e) => {
+      // 解析失败与 handler 失败**必须分开报告**。以前两者共用一个 catch，
+      // 于是真实的 handler bug（例如某个 DOM API 不存在）会被打成
+      // "WS parse error"，排查时一路往协议/编码上找，完全被带偏。
+      let msg;
       try {
-        const msg = JSON.parse(e.data);
-        this._dispatch(msg);
+        msg = JSON.parse(e.data);
       } catch (err) {
-        console.error("WS parse error:", err);
+        console.error("WS parse error:", err, "raw:", e.data);
+        return;
       }
+      this._dispatch(msg);
     };
     this.ws.onerror = (e) => console.error("WS error:", e);
     this.ws.onclose = () => {
@@ -53,7 +58,16 @@ export class TrainingWS {
 
   _dispatch(msg) {
     const handlers = this.handlers[msg.type] || [];
-    handlers.forEach(h => h(msg));
+    // 逐个隔离：一个 handler 抛错不该让同事件的其他 handler 收不到消息
+    // （音频流的 audio_chunk 就挂着"建占位气泡"和"播放"两个 handler，
+    //  前者炸掉会导致后者永远不播）。
+    handlers.forEach((h) => {
+      try {
+        h(msg);
+      } catch (err) {
+        console.error(`WS handler error (type=${msg.type}):`, err);
+      }
+    });
   }
 
   on(event, handler) {
