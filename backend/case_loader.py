@@ -66,7 +66,7 @@ class CaseConfig:
     rounds: list[RoundConfig]
 
 
-REQUIRED_NPCS = ["consumer", "operator", "evaluator"]
+REQUIRED_NPCS = ["consumer", "operator"]
 
 
 class CaseLoader:

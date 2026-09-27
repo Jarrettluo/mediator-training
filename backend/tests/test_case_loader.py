@@ -50,19 +50,6 @@ def fake_case_dir(tmp_path):
         "system_prompt": "你是经营者",
     }))
 
-    # npcs/evaluator.json
-    (npcs_dir / "evaluator.json").write_text(json.dumps({
-        "npc_id": "evaluator",
-        "name": "评委",
-        "display_name": None,
-        "role_label": "评委",
-        "voice": None,
-        "avatar": None,
-        "system_prompt": "你是评委",
-        "turn_detection": "null",
-        "always_silent": True,
-    }))
-
     # rounds.json
     (case_dir / "rounds.json").write_text(json.dumps({
         "rounds": [
@@ -95,12 +82,11 @@ def test_load_valid_case(fake_case_dir):
 
     assert config.case_id == "case_test"
     assert config.title == "测试案件"
-    assert len(config.npcs) == 3
+    assert len(config.npcs) == 2
     assert "consumer" in config.npcs
     assert "operator" in config.npcs
-    assert "evaluator" in config.npcs
     assert config.npcs["consumer"].name == "测试消费者"
-    assert config.npcs["evaluator"].always_silent is True
+    assert config.npcs["operator"].turn_detection == "server_vad"  # 缺省值
     assert len(config.rounds) == 1
 
 
@@ -141,7 +127,7 @@ def test_list_all_cases(tmp_path):
             "tags": [],
         }))
         (d / "npcs").mkdir()
-        for npc in ["consumer", "operator", "evaluator"]:
+        for npc in ["consumer", "operator"]:
             (d / "npcs" / f"{npc}.json").write_text(json.dumps({
                 "npc_id": npc, "name": npc, "display_name": npc,
                 "role_label": npc, "voice": None, "avatar": None,

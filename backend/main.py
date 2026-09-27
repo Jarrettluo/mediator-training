@@ -18,7 +18,6 @@ from backend.case_loader import CaseLoader, CaseConfig, RoundConfig
 from backend.session_manager import session_manager, SessionManager, Session
 from backend.audio_router import AudioRouter
 from backend.round_tracker import RoundTracker
-from backend.evaluator import EvaluatorAgent
 from backend.transcript_log import TranscriptLog, TranscriptEntry
 from backend.db import init_db, create_session_row
 from backend.history_store import list_all as list_history, get as get_history
@@ -162,12 +161,11 @@ async def api_get_history(session_id: str):
 class ActiveSession:
     """单个活跃 WebSocket 连接的会话上下文"""
     def __init__(self, session: Session, log: TranscriptLog, router: AudioRouter,
-                 tracker: RoundTracker, evaluator: EvaluatorAgent):
+                 tracker: RoundTracker):
         self.session = session
         self.log = log
         self.router = router
         self.tracker = tracker
-        self.evaluator = evaluator
         # 客户端当前"应该听到"的 NPC。
         # 用于过滤掉旧 NPC 残留的 audio_chunk,防止切换瞬间的尾巴与新 NPC 开头叠加
         self._frontend_active_npc: Optional[str] = None
@@ -282,8 +280,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
     router = AudioRouter(session.npc_sessions)
     rounds = session.case_config.rounds or [RoundConfig(id=1, title="默认")]
     tracker = RoundTracker(rounds)
-    evaluator = EvaluatorAgent(tracker, log)
-    ctx = ActiveSession(session, log, router, tracker, evaluator)
+    ctx = ActiveSession(session, log, router, tracker)
 
     async def send_json(data):
         await ws.send_json(data)
@@ -427,6 +424,10 @@ if FRONTEND_DIR.is_dir():
             FRONTEND_DIR / "audio-worklet-processor.js",
             media_type="application/javascript",
         )
+
+    @app.get("/probe-worklet.html")
+    async def probe_page():
+        return FileResponse(FRONTEND_DIR / "probe-worklet.html")
 
     @app.get("/session.html")
     async def session_page():

@@ -1,15 +1,14 @@
 """测试 RoundTracker"""
 import pytest
 from backend.round_tracker import RoundTracker
-from backend.case_loader import RoundConfig, EvaluatorRule
+from backend.case_loader import RoundConfig
 
 
-def make_round(round_id, signals, rules=None):
+def make_round(round_id, signals):
     return RoundConfig(
         id=round_id,
         title=f"第{round_id}回合",
         completion_signals=signals,
-        evaluator_rules=rules or [],
     )
 
 
@@ -77,17 +76,3 @@ def test_update_with_transcript_no_match():
     matched = tracker.update_with_transcript("mediator", "请消费者陈述")
     assert matched is False
     assert tracker.current_round == 1
-
-
-def test_evaluator_rules_for_current_round():
-    """get_current_rules 应返回当前回合的规则"""
-    rule1 = EvaluatorRule(id="r1", trigger="x", condition="y", severity="warn", message="m1")
-    rule2 = EvaluatorRule(id="r2", trigger="x", condition="y", severity="info", message="m2")
-    rounds = [
-        make_round(1, [], rules=[rule1]),
-        make_round(2, [], rules=[rule2]),
-    ]
-    tracker = RoundTracker(rounds)
-    assert tracker.get_current_rules() == [rule1]
-    tracker.advance()
-    assert tracker.get_current_rules() == [rule2]

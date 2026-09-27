@@ -24,7 +24,6 @@ def sample_case_config():
         npcs={
             "consumer": NpcConfig("consumer", "王女士", "消费者", "王女士", "v1", None, "你是消费者"),
             "operator": NpcConfig("operator", "陈总", "经营者", "陈总", "v2", None, "你是经营者"),
-            "evaluator": NpcConfig("evaluator", "评委", None, "评委", None, None, "你是评委", always_silent=True, turn_detection="null"),
         },
         rounds=[],
     )
@@ -102,7 +101,6 @@ def make_active_session():
         log=log,
         router=MagicMock(),
         tracker=tracker,
-        evaluator=MagicMock(),
     )
     ctx._frontend_active_npc = "consumer"
     ctx._ws_send = AsyncMock()

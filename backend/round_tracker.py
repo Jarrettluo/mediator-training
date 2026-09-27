@@ -2,7 +2,7 @@
 import logging
 from typing import Optional
 
-from backend.case_loader import RoundConfig, EvaluatorRule
+from backend.case_loader import RoundConfig
 
 logger = logging.getLogger(__name__)
 
@@ -47,10 +47,6 @@ class RoundTracker:
                 self.advance()
                 return True
         return False
-
-    def get_current_rules(self) -> list[EvaluatorRule]:
-        """获取当前回合的评委规则"""
-        return self._get_current_config().evaluator_rules
 
     def _get_current_config(self) -> RoundConfig:
         return self._rounds[self._index_of(self.current_round)]
