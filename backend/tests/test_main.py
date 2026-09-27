@@ -107,17 +107,6 @@ def make_active_session():
     return ctx, log
 
 
-@pytest.mark.asyncio
-async def test_inactive_npc_transcript_delta_is_not_forwarded():
-    """切换 NPC 后，旧 NPC 的残留文字增量应被丢弃。"""
-    ctx, _ = make_active_session()
-    ctx._frontend_active_npc = "operator"
-
-    await ctx._on_npc_transcript_delta("consumer", "assistant", "旧 NPC 尾字")
-
-    ctx._ws_send.assert_not_awaited()
-
-
 @pytest.fixture
 def active_session_ctx():
     """返回 (ctx, sent),sent 收集所有下发到前端的 WS 消息。"""
@@ -152,3 +141,25 @@ async def test_npc_response_done_is_forwarded(active_session_ctx):
     await ctx._on_npc_response_done("consumer")
 
     assert {"type": "npc_response_done", "npc": "consumer"} in sent
+
+
+@pytest.mark.asyncio
+async def test_inactive_npc_transcript_delta_is_still_forwarded(active_session_ctx):
+    """切走后旧 NPC 的流式字幕仍要下发 —— 前端的未读角标依赖它。"""
+    ctx, sent = active_session_ctx
+    ctx._frontend_active_npc = "operator"   # 当前在看经营者
+
+    await ctx._on_npc_transcript_delta("consumer", "assistant", "我还有话")
+
+    assert {"type": "transcript_delta", "role": "consumer", "delta": "我还有话"} in sent
+
+
+@pytest.mark.asyncio
+async def test_inactive_npc_audio_is_still_dropped(active_session_ctx):
+    """字幕放行，但音频不放行 —— 未读的那句话不该被听见。"""
+    ctx, sent = active_session_ctx
+    ctx._frontend_active_npc = "operator"
+
+    await ctx._on_npc_audio("consumer", "AAAA")
+
+    assert [m for m in sent if m["type"] == "audio_chunk"] == []

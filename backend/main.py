@@ -233,10 +233,12 @@ class ActiveSession:
             self.tracker.update_with_transcript(role_label, text)
 
     async def _on_npc_transcript_delta(self, npc_id: str, role: str, delta: str):
-        """流式转写增量:边说边出字。供前端面板实时追加,不写 log(等 done 事件再统一落库)。"""
-        # 切换 NPC 后,旧 NPC 的尾部字增量应被丢弃,不要覆盖前端冻结的文字
-        if self._frontend_active_npc and npc_id != self._frontend_active_npc:
-            return
+        """流式转写增量:边说边出字。
+
+        不过滤非活跃 NPC —— 切走后旧 NPC 说完的那句，字幕要照常送到前端，
+        由前端按 role 分流成"未读"。音频则相反，仍由 _on_npc_audio 丢弃。
+        不写 log（等 done 事件再统一落库）。
+        """
         role_label = npc_id if role == "assistant" else "mediator"
         if hasattr(self, "_ws_send"):
             await self._ws_send({
