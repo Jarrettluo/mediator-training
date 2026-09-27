@@ -37,7 +37,7 @@ class SessionManager:
         api_key: str,
         ws_url: str,
     ) -> str:
-        """创建训练会话, 启动 3 个 NpcSession。
+        """创建训练会话, 为每个 NPC 启动一个 NpcSession。
 
         Returns:
             session_id

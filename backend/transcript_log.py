@@ -9,7 +9,7 @@ from backend.db import append_transcript, end_session
 @dataclass
 class TranscriptEntry:
     round: int
-    role: str  # "mediator" / "consumer" / "operator" / "evaluator_hint" / "round_transition"
+    role: str  # "mediator" / "consumer" / "operator"
     text: str
     timestamp: float = field(default_factory=time.time)
     npc_id: Optional[str] = None  # 来源 NPC, 用于 get_summary_for_npc 排除
@@ -54,7 +54,6 @@ class TranscriptLog:
                 "mediator": "调解员",
                 "consumer": "消费者",
                 "operator": "经营者",
-                "evaluator_hint": "评委提示",
             }.get(e.role, e.role)
             lines.append(f"{label}说: {e.text}")
         return "\n".join(lines)

@@ -31,14 +31,14 @@ PYTHONPATH="C:/Project/python/消费者调解" ../.venv/Scripts/python.exe \
 ### 测试
 
 ```bash
-# 后端(56 个)—— 同样需要 CWD/venv
+# 后端(50 个)—— 同样需要 CWD/venv
 cd "C:/Project/python/消费者调解"
 PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 
 # 单个测试
 PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/test_case_loader.py::test_name -v
 
-# 前端(54 个,node 原生 test runner,无依赖)
+# 前端(58 个,node 原生 test runner,无依赖)
 node --test "frontend/js/**/*.test.mjs"
 ```
 
@@ -75,7 +75,7 @@ POST /api/sessions            → SessionManager.create() → 为全部 2 个 NP
     ↓ session_id
 前端 session.html?session_id=...
     ↓ ws://.../ws/{session_id}
-main.py ws_endpoint → ActiveSession(装配 router / tracker / evaluator / log)
+main.py ws_endpoint → ActiveSession(装配 router / log)
     ↓ activate_npc
 AudioRouter.set_active() → 旧 NPC 置为非激活(不打断) + 注入共享上下文摘要 + 激活新 NPC
     ↓ audio_chunk (base64 PCM 16k，连续上传，无需按任何键)
@@ -128,8 +128,7 @@ NPC 的 `audio_chunk`);前端 `training.js` 也拿 `msg.npc !== state.active` �
 > 前端按住说话都没了)。于是剧本里的 `turn_detection` 变成**硬依赖**:配 `"server_vad"`
 > 才能靠阿里云的自动判停驱动响应;配 `"manual"`(映射为 `None`)则既没有自动检测、也没有显式
 > `commit + response.create`,NPC **完全不会响应**,表现为「说完话对方一直不回」。
-> **当前 `scripts/case_art_closure/` 两个 NPC 都显式写着 `"manual"`,即处于这个坏状态**,
-> 必须切到 `"server_vad"`(见计划 Task 3)。在这里改动落地前,训练页端到端是不可用的。
+> **两份已落地剧本的所有 NPC 都已配 `"server_vad"`**;新增剧本时不要照着旧材料写 `"manual"`。
 
 **半双工门控**(前端 `training.js` 的 `updateGate()`)取代了 PTT 的角色:
 `npc_response_started` → `npc_response_done`,**再加**播放队列排空,之后还要等 500ms 余音,
@@ -158,20 +157,25 @@ getUserMedia` 再 `resume()`,手势上下文已失效,`resume()` 静默失败、
 采集与播放用两个独立 `AudioContext`(采集用设备原生采样率,播放固定 24kHz),播放按
 `_nextPlayTime` 串行调度避免叠音。
 
-### 回合推进
+### 剧本推进(无回合,靠让步阶梯)
 
-`RoundTracker` 按 `rounds.json` 的 `completion_signals` 做**子串匹配**,命中即 `advance()`。
-只在 NPC(consumer/operator)的 `transcript` 上检查,不看调解员发言。回合状态纯后端,UI 不显示。
+原「回合追踪」(`RoundTracker` 按 `rounds.json` 的 `completion_signals` 做子串匹配)已**删除**：
+PTT 删除后它是死代码(信号永不命中、`current_round` 恒为 1)。剧本推进改由每个 NPC `system_prompt`
+里的**让步阶梯**四段承担,没有 `rounds.json`。转写里的 `round` 字段保留但恒为 `1`
+(迁就 SQLite 既有列,零迁移;历史详情页会显示「第 1 回合」,属无害残留)。
 
 ### 剧本插件
 
 `scripts/<case_id>/` 下一个目录一个剧本,由 `CaseLoader` 加载:
 `case.json`(元信息)+ `npcs/{consumer,operator}.json`(见 `case_loader.py` 的
-`REQUIRED_NPCS`,**必须齐全**,否则 `CaseLoadError`)+ `rounds.json`。
-新增剧本只需建目录 + 重启后端,`list_all()` 会自动发现。
+`REQUIRED_NPCS`,**必须齐全**,否则 `CaseLoadError`)。
+新增剧本只需建目录 + 重启后端,`list_all()` 会自动发现;**不生成 `rounds.json`**。
 
-`EvaluatorRule` / `evaluator_rules` 字段仍在 `case_loader.py` 里解析,但**没有任何消费方** ——
-评委角色已从 NPC 列表移除,`EvaluatorAgent` 虽被构造却从不被调用(见「已知缺口」)。
+每个 NPC 的 `system_prompt` 是驱动行为的关键,必须写全**四段**:
+`【立场】→【让步阶梯(每级含解锁条件,逐级下移、禁止跳级)→【硬底线】→【不许做的事】`,
+再加上「输出格式(口语化、数字读汉字)」与「【硬性约束】无调解员点名不得主动发言」。
+完整范例见两份已落地剧本 `scripts/case_art_closure/`、`scripts/case_minor_phone/`,
+设计说明与阶梯素材见 `真实的剧本/精简版/`(⚠️ 该目录里「配 `manual`」的注记已过时,见下)。
 
 NPC JSON 里 `system_prompt` 会作为 Qwen 的 `instructions` 字段下发 —— 注意 Qwen-Audio Realtime 的
 人设字段名是 `instructions` **不是** `system_prompt`,写错会被服务端静默忽略,NPC 直接没有人设。
@@ -210,10 +214,6 @@ transcript 在 `TranscriptLog.append()` 时**实时双写**(内存 + SQLite),不
 
 ## 已知缺口
 
-- **评委角色的残留代码尚未清干净。** 评委已从 NPC 列表移除,`EvaluatorAgent` 类本身也已删除
-  (`main.py` 不再构造它、`ActiveSession` 不再持有 `ctx.evaluator`),前端组件、`evaluator_hint`
-  监听、历史页的角色标签都已删。但 `case_loader.py` 仍在解析 `evaluator_rules` 与 `EvaluatorRule`
-  ——**没有任何消费方**。不影响运行,但读代码时容易误判成"评委还在工作"。
 - **`turn_detection` 配错会让 NPC 完全不响应。** PTT 删除后唯一能触发响应的是阿里云的自动判停,
   所以剧本必须配 `"server_vad"`;`"manual"`(→ `None`)等于两边都没有 —— NPC 不回应,且调解员的
   转写也不会出现(音频缓冲从未被提交),整页看起来就是坏的。两个 NPC 现已切到 `server_vad`。

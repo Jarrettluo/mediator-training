@@ -3,10 +3,7 @@ import pytest
 import json
 import shutil
 from pathlib import Path
-from backend.case_loader import (
-    CaseConfig, NpcConfig, RoundConfig, EvaluatorRule,
-    CaseLoader, CaseLoadError
-)
+from backend.case_loader import CaseLoader, CaseLoadError
 
 
 @pytest.fixture
@@ -50,20 +47,6 @@ def fake_case_dir(tmp_path):
         "system_prompt": "你是经营者",
     }))
 
-    # rounds.json
-    (case_dir / "rounds.json").write_text(json.dumps({
-        "rounds": [
-            {
-                "id": 1,
-                "title": "开场",
-                "mediator_goal": "开场",
-                "expected_actions": ["开场"],
-                "completion_signals": ["开场完成"],
-                "evaluator_rules": [],
-            }
-        ]
-    }))
-
     return case_dir
 
 
@@ -87,7 +70,6 @@ def test_load_valid_case(fake_case_dir):
     assert "operator" in config.npcs
     assert config.npcs["consumer"].name == "测试消费者"
     assert config.npcs["operator"].turn_detection == "server_vad"  # 缺省值
-    assert len(config.rounds) == 1
 
 
 def test_load_missing_case_raises(tmp_path):
@@ -133,10 +115,22 @@ def test_list_all_cases(tmp_path):
                 "role_label": npc, "voice": None, "avatar": None,
                 "system_prompt": "test",
             }))
-        (d / "rounds.json").write_text(json.dumps({"rounds": []}))
 
     loader = CaseLoader(scripts_dir=tmp_path)
     cases = loader.list_all()
     assert len(cases) == 2
     case_ids = {c.case_id for c in cases}
     assert case_ids == {"case_a", "case_b"}
+
+
+def test_real_scripts_have_concession_ladder():
+    """两份真实剧本都在列,且每个 NPC 提示词含让步阶梯四段。"""
+    loader = CaseLoader()
+    cases = {c.case_id: c for c in loader.list_all()}
+    assert {"case_art_closure", "case_minor_phone"} <= set(cases)
+    for case in cases.values():
+        for npc in case.npcs.values():
+            assert "【立场】" in npc.system_prompt
+            assert "【让步阶梯" in npc.system_prompt
+            assert "【硬底线】" in npc.system_prompt
+            assert "【不许做的事】" in npc.system_prompt

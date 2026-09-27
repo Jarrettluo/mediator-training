@@ -25,7 +25,6 @@ def sample_case_config():
             "consumer": NpcConfig("consumer", "王女士", "消费者", "王女士", "v1", None, "你是消费者"),
             "operator": NpcConfig("operator", "陈总", "经营者", "陈总", "v2", None, "你是经营者"),
         },
-        rounds=[],
     )
 
 
@@ -95,12 +94,10 @@ def make_active_session():
         npc_sessions={"consumer": npc},
     )
     log = MagicMock()
-    tracker = MagicMock(current_round=1)
     ctx = ActiveSession(
         session=session,
         log=log,
         router=MagicMock(),
-        tracker=tracker,
     )
     ctx._frontend_active_npc = "consumer"
     ctx._ws_send = AsyncMock()

@@ -4,7 +4,7 @@ import pytest
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 from backend.session_manager import SessionManager, Session
-from backend.case_loader import CaseConfig, NpcConfig, RoundConfig
+from backend.case_loader import CaseConfig, NpcConfig
 
 
 @pytest.fixture
@@ -26,13 +26,7 @@ def sample_case_config():
                 npc_id="operator", name="陈总", display_name="经营者",
                 role_label="陈总", voice="v2", avatar=None, system_prompt="你是经营者",
             ),
-            "evaluator": NpcConfig(
-                npc_id="evaluator", name="评委", display_name=None,
-                role_label="评委", voice=None, avatar=None, system_prompt="你是评委",
-                always_silent=True, turn_detection="null",
-            ),
         },
-        rounds=[],
     )
 
 
@@ -48,14 +42,14 @@ async def test_create_session_returns_session_id(sample_case_config, mock_settin
 
 
 @pytest.mark.asyncio
-async def test_create_session_creates_three_npc_sessions(sample_case_config, mock_settings):
-    """create 应创建 3 个 NpcSession(consumer/operator/evaluator)"""
+async def test_create_session_creates_two_npc_sessions(sample_case_config, mock_settings):
+    """create 应创建 2 个 NpcSession(consumer/operator)"""
     with patch("backend.session_manager.NpcSession") as MockNpc:
         MockNpc.return_value.start = AsyncMock()
         sm = SessionManager()
         session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
-        # 应被调用 3 次
-        assert MockNpc.call_count == 3
+        # 应被调用 2 次
+        assert MockNpc.call_count == 2
 
 
 @pytest.mark.asyncio
@@ -90,6 +84,6 @@ async def test_end_closes_npc_sessions(sample_case_config, mock_settings):
         session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
         await sm.end(session_id)
 
-        # 3 个 NPC 都应被 close
-        assert npc_instance.close.await_count == 3
+        # 2 个 NPC 都应被 close
+        assert npc_instance.close.await_count == 2
         assert sm.get(session_id) is None

@@ -14,10 +14,9 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from backend.config import settings
-from backend.case_loader import CaseLoader, CaseConfig, RoundConfig
+from backend.case_loader import CaseLoader
 from backend.session_manager import session_manager, SessionManager, Session
 from backend.audio_router import AudioRouter
-from backend.round_tracker import RoundTracker
 from backend.transcript_log import TranscriptLog, TranscriptEntry
 from backend.db import init_db, create_session_row
 from backend.history_store import list_all as list_history, get as get_history
@@ -135,7 +134,6 @@ async def get_case(case_id: str):
             }
             for p in c.npcs.values()
         ],
-        "rounds": [{"id": r.id, "title": r.title} for r in c.rounds],
     }
 
 
@@ -180,12 +178,10 @@ async def api_get_history(session_id: str):
 
 class ActiveSession:
     """单个活跃 WebSocket 连接的会话上下文"""
-    def __init__(self, session: Session, log: TranscriptLog, router: AudioRouter,
-                 tracker: RoundTracker):
+    def __init__(self, session: Session, log: TranscriptLog, router: AudioRouter):
         self.session = session
         self.log = log
         self.router = router
-        self.tracker = tracker
         # 客户端当前"应该听到"的 NPC。
         # 用于过滤掉旧 NPC 残留的 audio_chunk,防止切换瞬间的尾巴与新 NPC 开头叠加
         self._frontend_active_npc: Optional[str] = None
@@ -233,7 +229,7 @@ class ActiveSession:
         else:
             role_label = "mediator"
         self.log.append(TranscriptEntry(
-            round=self.tracker.current_round,
+            round=1,
             role=role_label,
             text=text,
             npc_id=npc_id,
@@ -243,14 +239,11 @@ class ActiveSession:
                 "type": "transcript",
                 "role": role_label,
                 "text": text,
-                "round": self.tracker.current_round,
+                "round": 1,
                 # npc 对 NPC 发言就是它自己，对调解员发言则是"这句话说给谁听"。
                 # 前端据此把调解员气泡放进正确的标签，而不是当前的 active 标签。
                 "npc": npc_id,
             })
-        # 检查 completion signals(NPC 发言时)
-        if role_label in ("consumer", "operator"):
-            self.tracker.update_with_transcript(role_label, text)
 
     async def _on_npc_transcript_delta(self, npc_id: str, role: str, delta: str):
         """流式转写增量:边说边出字。
@@ -293,9 +286,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
     # 构建会话上下文
     log = TranscriptLog(session_id)
     router = AudioRouter(session.npc_sessions)
-    rounds = session.case_config.rounds or [RoundConfig(id=1, title="默认")]
-    tracker = RoundTracker(rounds)
-    ctx = ActiveSession(session, log, router, tracker)
+    ctx = ActiveSession(session, log, router)
 
     async def send_json(data):
         await ws.send_json(data)
@@ -319,7 +310,6 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 "avatar": p.avatar,
             }
             for p in session.case_config.npcs.values()
-            if not p.always_silent
         ],
     })
 
@@ -365,7 +355,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
             elif msg_type == "end_session":
                 # 先确认告诉客户端"已结束",再异步清理 NPCs,避免 Aliyun 关闭
                 # 卡住导致用户觉得结束按钮没反应。
-                log.freeze(tracker.current_round)
+                log.freeze(1)
                 await ws.send_json({"type": "session_ended"})
                 asyncio.create_task(_safe_end(session_id, session_manager))
                 break

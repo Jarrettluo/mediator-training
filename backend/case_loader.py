@@ -15,16 +15,6 @@ class CaseLoadError(Exception):
 
 
 @dataclass
-class EvaluatorRule:
-    """评委规则"""
-    id: str
-    trigger: str
-    condition: str
-    severity: str
-    message: str
-
-
-@dataclass
 class NpcConfig:
     """单个 NPC 配置"""
     npc_id: str
@@ -35,21 +25,9 @@ class NpcConfig:
     avatar: Optional[str]
     system_prompt: str
     turn_detection: str = "server_vad"
-    always_silent: bool = False
     initial_demand: Optional[str] = None
     bottom_line: Optional[str] = None
     non_negotiables: list[str] = field(default_factory=list)
-
-
-@dataclass
-class RoundConfig:
-    """单个回合配置"""
-    id: int
-    title: str
-    mediator_goal: str = ""
-    expected_actions: list[str] = field(default_factory=list)
-    completion_signals: list[str] = field(default_factory=list)
-    evaluator_rules: list[EvaluatorRule] = field(default_factory=list)
 
 
 @dataclass
@@ -63,7 +41,6 @@ class CaseConfig:
     estimated_minutes: int
     tags: list[str]
     npcs: dict[str, NpcConfig]  # npc_id -> NpcConfig
-    rounds: list[RoundConfig]
 
 
 REQUIRED_NPCS = ["consumer", "operator"]
@@ -119,36 +96,10 @@ class CaseLoader:
                 avatar=data.get("avatar"),
                 system_prompt=data["system_prompt"],
                 turn_detection=data.get("turn_detection", "server_vad"),
-                always_silent=data.get("always_silent", False),
                 initial_demand=data.get("initial_demand"),
                 bottom_line=data.get("bottom_line"),
                 non_negotiables=data.get("non_negotiables", []),
             )
-
-        # 加载 rounds.json
-        rounds_path = case_dir / "rounds.json"
-        rounds: list[RoundConfig] = []
-        if rounds_path.exists():
-            rounds_data = json.loads(rounds_path.read_text(encoding="utf-8"))
-            for r in rounds_data.get("rounds", []):
-                rules = [
-                    EvaluatorRule(
-                        id=rule["id"],
-                        trigger=rule["trigger"],
-                        condition=rule["condition"],
-                        severity=rule["severity"],
-                        message=rule["message"],
-                    )
-                    for rule in r.get("evaluator_rules", [])
-                ]
-                rounds.append(RoundConfig(
-                    id=r["id"],
-                    title=r["title"],
-                    mediator_goal=r.get("mediator_goal", ""),
-                    expected_actions=r.get("expected_actions", []),
-                    completion_signals=r.get("completion_signals", []),
-                    evaluator_rules=rules,
-                ))
 
         return CaseConfig(
             case_id=case_data["case_id"],
@@ -159,7 +110,6 @@ class CaseLoader:
             estimated_minutes=case_data["estimated_minutes"],
             tags=case_data.get("tags", []),
             npcs=npcs,
-            rounds=rounds,
         )
 
     def list_all(self) -> list[CaseConfig]:

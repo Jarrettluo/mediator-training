@@ -28,10 +28,7 @@ def sample_case_config():
         npcs={
             "consumer": NpcConfig("consumer", "王女士", "消费者", "王女士", "v1", None, "你是消费者"),
             "operator": NpcConfig("operator", "陈总", "经营者", "经营者", "v2", None, "你是经营者"),
-            "evaluator": NpcConfig("evaluator", "评委", None, "评委", None, None, "你是评委",
-                                    always_silent=True, turn_detection="null"),
         },
-        rounds=[],
     )
 
 
@@ -100,11 +97,9 @@ def test_websocket_session_started(sample_case_config):
             assert msg["session_id"] == session_id
             assert "case" in msg
             assert "npcs" in msg
-            # evaluator(始终静默)不应出现在 npcs 列表
             npc_ids = [n["npc_id"] for n in msg["npcs"]]
             assert "consumer" in npc_ids
             assert "operator" in npc_ids
-            assert "evaluator" not in npc_ids
 
 
 def test_websocket_rejects_unknown_session():
