@@ -2471,7 +2471,7 @@ git commit -m "feat(ui): 新增 mic-status-bar 与 exit-modal 组件"
 到 `npc_response_done` **且** 播放队列排空 **且** 静默 500ms 为止。此期间
 `capture.setPaused(true)`，麦克风音频不上传；之后自动恢复，全程零操作。
 
-- [ ] **Step 1: 改 ws.js 的 handler 槽位**
+- [x] **Step 1: 改 ws.js 的 handler 槽位**
 
 修改 `frontend/js/ws.js:6-16`：
 
@@ -2493,7 +2493,7 @@ git commit -m "feat(ui): 新增 mic-status-bar 与 exit-modal 组件"
 （去掉 `evaluator_hint`，补上 `npc_stop_audio` 与 `npc_response_done`——`npc_stop_audio`
 此前就没在槽位里，只靠 `_dispatch` 的空数组兜底。）
 
-- [ ] **Step 2: 加角色配色 token**
+- [x] **Step 2: 加角色配色 token**
 
 在 `frontend/css/theme.css` 的 `:root` 块末尾（第 52 行 `--mic-size` 之后）追加：
 
@@ -2512,7 +2512,7 @@ git commit -m "feat(ui): 新增 mic-status-bar 与 exit-modal 组件"
   --danger: #ef4444;
 ```
 
-- [ ] **Step 3: 重写 training.js**
+- [x] **Step 3: 重写 training.js**
 
 覆盖 `frontend/js/pages/training.js`：
 
@@ -2853,7 +2853,7 @@ function init() {
 init();
 ```
 
-- [ ] **Step 4: 重写训练页样式**
+- [x] **Step 4: 重写训练页样式**
 
 覆盖 `frontend/css/training.css`：
 
@@ -3216,7 +3216,9 @@ init();
 > （`role-switcher` 自身也设了一份 `.switcher[data-role]` 供组件单测断言，
 > 但那不是配色入口）。
 
-- [ ] **Step 5: 手动验证**
+- [ ] **Step 5: 手动验证** ⛔ **被 Task 3 Step 1 阻塞** —— `commit_and_respond` 已删除，
+  剧本里的 `turn_detection` 还是 `"manual"`（映射为 `None`），NPC 目前完全不会响应，
+  跑起来只会看到「说完话对方一直不回」。必须等 Task 3 Step 1 落地后才能做。
 
 ```bash
 cd "C:/Project/python/消费者调解/backend"
@@ -3236,7 +3238,7 @@ PYTHONPATH="C:/Project/python/消费者调解" ../.venv/Scripts/python.exe \
 5. 听不到 NPC 时切到另一个标签再切回来，气泡仍在；
 6. 点「结束」→ 弹窗 → 「继续调解」关闭、「结束」跳首页。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**（`3efff41`；`audio-capture.js` 刻意未提交 —— 它属于 Task 2 的待验证改动）
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -3496,7 +3498,7 @@ git commit -m "chore: 删除验证探针，更新 QA 手册与项目文档"
    手势上下文不带入新页面。这与被否掉的「每次发言先按一下」是两回事——整个对话过程
    仍然零操作，只是开场点一次。**这是本计划相对 spec 唯一增加的用户可见交互。**
 
-**执行期间发现的计划缺陷（Task 4–12 已修，记录备查）**
+**执行期间发现的计划缺陷（Task 4–13 已修，记录备查）**
 
 1. **Task 6 / Task 7 的测试片段把 `_ws_send` 写成 `sent.append`。** `_ws_send` 是被 `await`
    调用的，而 `list.append` 返回 `None` → `TypeError`。已改为
@@ -3510,13 +3512,31 @@ git commit -m "chore: 删除验证探针，更新 QA 手册与项目文档"
 4. **`node --test <目录>` 在本机 Node 24 上不可用** —— 目录被当成 CJS 入口解析，
    报 `Cannot find module .../components`。全部改用 `node --test "frontend/js/**/*.test.mjs"`。
    Task 12 的 Step 2 若照原样跑，会因这个原因"失败"而不是因为文件不存在。
+5. **Task 13 Step 4 的 `.chat-empty` 用 `margin: auto` 居中，实际不会居中。**
+   `.chat__list` 是 `flex: 1 1 auto`，会吃光容器的全部剩余空间，
+   于是 `.chat-empty` 的 auto 外边距恒为 0 —— 提示会贴在顶部。
+   已改为绝对定位 + `place-items: center`。这类"容器没剩余空间"的问题
+   组件单测看不出来（假 DOM 不算布局），只有真机或截图能发现。
+6. **Task 13 Step 4 漏了 `.mic-bar__label` 与 `.permission-overlay__content h3`。**
+   这两个元素在组件里真实存在（`mic-status-bar.js` / `showStartOverlay()`），
+   但没有对应规则。已补上（`.mic-bar__label` 主要靠 `.mic-bar__row` 继承，
+   补规则是为了把意图写明确）。
+7. **`bubbles.addMessage()` 的真实签名是 `(pocket, speaker, text, round)`，不是
+   计划里写的 `(role, text, round)`。** 根因见 `cb7eed7`：按说话人分库时
+   mediator 气泡永远渲染不出来，必须按对话对象（pocket）分库、消息自带说话人。
+   Task 13 的 `training.js` 已按新签名调用。
+8. **`ws.js` 的 `_dispatch` 把 handler 抛出的异常冒泡到 `onmessage` 的
+   `catch` 里，统一打成 `"WS parse error"`。** 烟测时一个真实错误
+   （harness 没打桩 `AudioContext`）就伪装成了 JSON 解析失败，很容易误导排查。
+   本次未改（超出 Task 13 范围），但值得单独修：应把 handler 异常与
+   `JSON.parse` 异常分开报告。
 
 **类型一致性**
 
 - `capture.onChunk(pcm16: Uint8Array)` → `training.js` 的 `pcmBytesToBase64(uint8Array)` ✓
 - `player.onIdle` / `player.isPlaying` → `training.js` 的 `updateGate()` ✓
-- `bubbles.addMessage(role, text, round)` / `lastMessage(role)` → `training.js` 的
-  `onMessage()` / `previewText()` ✓
+- `bubbles.addMessage(pocket, speaker, text, round)` / `lastMessage(pocket)` → `training.js` 的
+  `onMessage()` / `previewText()` ✓（签名已在 `cb7eed7` 修正，见缺陷 7）
 - `switcher.setActive/setUnread/clearUnread/setPreview` → `training.js` 的
   `activateNpc()` / `onMessage()` ✓
 - `micBar.setActive/setEcho/setEchoIdle/setPaused` → `training.js` ✓
