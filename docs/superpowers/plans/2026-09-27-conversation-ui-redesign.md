@@ -114,7 +114,7 @@ test("StreamResampler averages the window instead of picking one sample", () => 
   const out = rs.push(chunk);
   assert.equal(out.length, 2);
   assert.equal(out[0], 6);   // (3+6+9)/3
-  assert.equal(out[1], 12);  // (12+15+18)/3
+  assert.equal(out[1], 15);  // (12+15+18)/3
 });
 
 test("ChunkAggregator emits nothing until the target duration is reached", () => {

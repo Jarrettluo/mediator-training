@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const source = await readFile(new URL("./audio-capture.js", import.meta.url), "utf8");
+const moduleUrl = `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
+const { StreamResampler, ChunkAggregator, floatToPCM16 } = await import(moduleUrl);
+
+function ramp(n, start = 0) {
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = (start + i) / 1000;
+  return out;
+}
+
+test("StreamResampler returns the chunk untouched when rates already match", () => {
+  const rs = new StreamResampler(16000, 16000);
+  const chunk = ramp(128);
+  const out = rs.push(chunk);
+  assert.equal(out, chunk);
+});
+
+test("StreamResampler carries fractional samples across chunk boundaries", () => {
+  const rs = new StreamResampler(48000, 16000);
+  let total = 0;
+  total += rs.push(ramp(128)).length;
+  total += rs.push(ramp(128, 128)).length;
+  // 256 样本 @48k → floor(256/3) = 85 样本 @16k
+  assert.equal(total, 85);
+});
+
+test("StreamResampler averages the window instead of picking one sample", () => {
+  const rs = new StreamResampler(48000, 16000);
+  const chunk = new Float32Array(6);
+  chunk.set([3, 6, 9, 12, 15, 18]);
+  const out = rs.push(chunk);
+  assert.equal(out.length, 2);
+  assert.equal(out[0], 6);   // (3+6+9)/3
+  assert.equal(out[1], 15);  // (12+15+18)/3
+});
+
+test("ChunkAggregator emits nothing until the target duration is reached", () => {
+  const agg = new ChunkAggregator(16000, 40); // 640 samples
+  assert.equal(agg.push(ramp(300)), null);
+  assert.equal(agg.pending, 300);
+  const out = agg.push(ramp(340));
+  assert.equal(out.length, 640);
+  assert.equal(agg.pending, 0);
+});
+
+test("ChunkAggregator flush drains the remainder, then reports empty", () => {
+  const agg = new ChunkAggregator(16000, 40);
+  agg.push(ramp(100));
+  const out = agg.flush();
+  assert.equal(out.length, 100);
+  assert.equal(agg.pending, 0);
+  assert.equal(agg.flush(), null);
+});
+
+test("ChunkAggregator ignores empty pushes", () => {
+  const agg = new ChunkAggregator(16000, 40);
+  assert.equal(agg.push(new Float32Array(0)), null);
+  assert.equal(agg.pending, 0);
+});
+
+test("floatToPCM16 clamps and writes little-endian signed 16-bit", () => {
+  const pcm = floatToPCM16(new Float32Array([0, 1, -1, 2, -2]));
+  const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  assert.equal(pcm.length, 10);
+  assert.equal(view.getInt16(0, true), 0);
+  assert.equal(view.getInt16(2, true), 32767);
+  assert.equal(view.getInt16(4, true), -32768);
+  assert.equal(view.getInt16(6, true), 32767);   // 2 被 clamp 到 1
+  assert.equal(view.getInt16(8, true), -32768);  // -2 被 clamp 到 -1
+});
