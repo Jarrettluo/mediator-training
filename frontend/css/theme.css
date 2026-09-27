@@ -50,6 +50,19 @@
 
   --avatar-size: 88px;
   --mic-size: 76px;
+
+  /* 训练页角色配色（仅训练页使用，不污染其他页面的既有 token）*/
+  --consumer-500: #e8834a;
+  --consumer-100: #fdeee5;
+  --consumer-700: #b85a2a;
+  --operator-500: #4a7be8;
+  --operator-100: #e8effd;
+  --operator-700: #2a5ab8;
+  --ink-900: #1a1d23;
+  --ink-600: #3d4350;
+  --ink-400: #6b7280;
+  --active-glow: #10b981;
+  --danger: #ef4444;
 }
 
 * {

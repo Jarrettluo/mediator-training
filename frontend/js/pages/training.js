@@ -1,44 +1,49 @@
-// 训练主屏逻辑
+// 训练主屏：状态机 + WS 分流 + 半双工门控
 import { TrainingWS } from "../ws.js";
-import { AudioManager, pcmBytesToBase64 } from "../audio.js";
-import { AvatarButton } from "../components/avatar-button.js";
-import { PTTButton } from "../components/ptt-button.js";
-import { TranscriptPanel } from "../components/transcript-panel.js";
-import { EvaluatorHintBar } from "../components/evaluator-hint.js";
+import { AudioCapture } from "../audio-capture.js";
+import { AudioPlayer } from "../audio-player.js";
+import { RoleSwitcher } from "../components/role-switcher.js";
+import { ChatBubbles } from "../components/chat-bubbles.js";
+import { MicStatusBar } from "../components/mic-status-bar.js";
+import { ExitModal } from "../components/exit-modal.js";
 
 const $app = document.getElementById("app");
-const params = new URLSearchParams(window.location.search);
-const sessionId = params.get("session_id");
+const sessionId = new URLSearchParams(window.location.search).get("session_id");
 
 if (!sessionId) {
   $app.innerHTML = '<div class="loading">缺少 session_id</div>';
   throw new Error("missing session_id");
 }
 
-// 训练页需要在视口内锁死整个页面,只有 .training-main 内部滚动,
-// 否则手机浏览器(尤其 iOS Safari)会因为 100vh 含 URL 栏而把
-// "按住说话" 按钮挤到屏外,用户得滑动整页才能看到。
+// 锁死整页滚动，只有 .chat__list 内部滚动（手机 100vh 会把底部状态条挤出屏）
 document.body.classList.add("training-active");
-window.addEventListener("beforeunload", () => {
-  document.body.classList.remove("training-active");
-});
+
+const state = {
+  active: null,
+  unread: { consumer: 0, operator: 0 },
+};
 
 const ws = new TrainingWS(sessionId);
-const audio = new AudioManager();
-let currentCase = null;
+const capture = new AudioCapture();
+const player = new AudioPlayer();
+let switcher = null;
+let bubbles = null;
+let micBar = null;
+let exitModal = null;
 let npcs = [];
-const avatarButtons = new Map();
-let activeNpc = null;
-let transcript = null;  // 头像/PTT onClick 需要访问,在 initComponents() 中实例化
+
+let npcSpeaking = false;   // response.created → response.done
+let resumeTimer = null;    // 播放排空后延迟 500ms 恢复，避开余音
+let asrText = "";          // 调解员回显区当前累积的文本
+
+const RESUME_DELAY_MS = 500;
 
 // --- 调试日志 ---
-// 时间戳便于比对前后端事件顺序
 const _t0 = Date.now();
 const ts = () => `+${((Date.now() - _t0) / 1000).toFixed(2)}s`;
 const debugLog = (msg) => console.log(`[FE ${ts()}] ${msg}`);
-let _sendChunks = 0;     // 发送到服务端的 mic 块数
-let _recvChunks = 0;     // 从服务端收到的 NPC 音频块数
-let _recvNpc = null;     // 当前累计 chunks 的 NPC id(用于检测到 NPC 切换时重置计数)
+
+const speakName = (npc) => npc.role_label || npc.name || npc.display_name || npc.npc_id;
 
 function showToast(msg) {
   const $toast = document.createElement("div");
@@ -48,206 +53,282 @@ function showToast(msg) {
   setTimeout(() => $toast.remove(), 2000);
 }
 
+// ============ 半双工门控 ============
+
+function updateGate() {
+  const shouldPause = npcSpeaking || player.isPlaying;
+  if (shouldPause) {
+    if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
+    capture.setPaused(true);
+    micBar.setPaused(true);
+    return;
+  }
+  // 播放刚排空，再等一小段避开余音，然后自动恢复上传
+  if (resumeTimer) return;
+  resumeTimer = setTimeout(() => {
+    resumeTimer = null;
+    if (npcSpeaking || player.isPlaying) return updateGate();
+    capture.setPaused(false);
+    micBar.setPaused(false);
+    debugLog("mic resumed (NPC idle)");
+  }, RESUME_DELAY_MS);
+}
+
+// ============ 渲染骨架 ============
+
 function renderShell() {
-  return `
+  $app.innerHTML = `
     <div class="training-app">
-      <div class="top-bar">
-        <div class="top-bar__title training-topbar__case">
-          <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
-          <span id="case-title">加载中...</span>
-        </div>
-        <div class="top-bar__actions">
-          <a class="top-bar__btn" href="./history.html" aria-label="训练历史"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>历史</span></a>
-          <a class="top-bar__btn top-bar__btn--danger" id="end-btn" href="#" aria-label="结束训练"><i class="fa-solid fa-phone-slash" aria-hidden="true"></i><span>结束</span></a>
-        </div>
+      <div class="topbar">
+        <span class="topbar__title" id="case-title">加载中…</span>
+        <button class="topbar__exit" id="exit-btn" aria-label="结束训练">结束</button>
       </div>
-      <div class="evaluator-hint" id="evaluator-hint-host">
-        <div class="evaluator-hint__content">评委正在观察本轮调解</div>
-      </div>
-      <main class="training-main">
-        <div class="training-overline"><span class="live-dot" aria-hidden="true"></span><span>Realtime session</span></div>
-        <div class="training-status" id="training-status">正在连接训练角色</div>
-        <div class="avatar-row" id="avatar-row"></div>
-        <div class="transcript-panel" id="transcript-host"></div>
+      <div id="switcher-host"></div>
+      <main class="chat-area">
+        <div class="chat-area__head" id="chat-head">正在连接…</div>
+        <div id="chat-host"></div>
       </main>
-      <div class="mic-area">
-        <div id="ptt-host"></div>
-      </div>
+      <div id="mic-host"></div>
     </div>
   `;
 }
 
 function initComponents() {
-  $app.innerHTML = renderShell();
+  renderShell();
 
-  transcript = new TranscriptPanel();
-  document.getElementById("transcript-host").replaceWith(transcript.element);
-  const hintBar = new EvaluatorHintBar();
-  document.getElementById("evaluator-hint-host").replaceWith(hintBar.element);
+  bubbles = new ChatBubbles();
+  document.getElementById("chat-host").replaceWith(bubbles.element);
 
-  // 主动打断 NPC 音频时,顺便清掉面板里的"正在说话…"占位行
-  audio.setOnAudioCut(() => transcript.clearLastPlaceholder());
+  micBar = new MicStatusBar();
+  document.getElementById("mic-host").replaceWith(micBar.element);
 
-  const ptt = new PTTButton({
-    onStart: () => {
-      debugLog("PTT start");
-      // 字幕立即冻结:主动打断时不能让"未说完"的字盖到已切掉的 NPC 行上
-      if (activeNpc) transcript.interrupt(activeNpc);
-      // !!!关键!!! onAudioChunk 必须在 startRecording() 之前就挂上。
-      // 否则 PCM 解码完成后回调还没装上,整段录音直接被丢掉。
-      audio.onAudioChunk = (pcm) => {
-        _sendChunks++;
-        debugLog(`audio SEND #${_sendChunks} bytes=${pcm.length}`);
-        const b64 = pcmBytesToBase64(pcm);
-        ws.send({ type: "audio_chunk", data: b64 });
-      };
-      return audio.startRecording().catch(err => {
-        showPermissionOverlay(err.message);
-        ptt.stop();
-      });
-    },
-    onStop: async () => {
-      debugLog(`PTT stop (awaiting decode before ptt_release)`);
-      // 等 audio.stopRecording() 把 PCM 解码完并通过 onAudioChunk 发完,
-      // 再发 ptt_release,否则后端会先收到 ptt_release 再收到 audio_chunk,
-      // NPC 不响应(空音频提交 → 立即结束 turn)
-      try {
-        await audio.stopRecording();
-      } catch (err) {
-        console.error("[FE] stopRecording failed:", err);
-      }
-      debugLog(`PTT stop done (sent ${_sendChunks} chunks, sending ptt_release)`);
-      ws.send({ type: "ptt_release" });
-    },
+  exitModal = new ExitModal({
+    onConfirm: () => ws.send({ type: "end_session" }),
   });
-  document.getElementById("ptt-host").replaceWith(ptt.element);
+  document.body.appendChild(exitModal.element);
 
-  return { transcript, hintBar, ptt };
+  player.setOnAudioCut(() => bubbles.clearLastPlaceholder());
+  player.onIdle = () => updateGate();
+
+  capture.onChunk = (pcm16) => {
+    ws.send({ type: "audio_chunk", data: pcmBytesToBase64(pcm16) });
+  };
+  capture.onDiag = (info) => {
+    if (info.type === "diag" && info.frames % 1000 < 100) {
+      debugLog(`worklet frames=${info.frames} rms=${(info.rms ?? 0).toFixed(5)}`);
+    }
+  };
+}
+
+function buildSwitcher() {
+  switcher = new RoleSwitcher({
+    npcs,
+    onSwitch: (npcId) => activateNpc(npcId),
+  });
+  document.getElementById("switcher-host").replaceWith(switcher.element);
+}
+
+// ============ 切换 ============
+
+function activateNpc(npcId) {
+  if (state.active === npcId) return;
+  debugLog(`activate ${npcId}`);
+
+  state.active = npcId;
+  state.unread[npcId] = 0;
+  // 角色色靠 .training-app[data-role] 切换（不用 :has()，省得挑浏览器版本）
+  document.querySelector(".training-app").dataset.role = npcId;
+  switcher.setActive(npcId);
+  switcher.clearUnread(npcId);
+  bubbles.setRole(npcId);
+
+  const npc = npcs.find((n) => n.npc_id === npcId);
+  micBar.setActive(npcId, npc ? speakName(npc) : "");
+  document.getElementById("chat-head").textContent =
+    `正在与 ${npc ? speakName(npc) : npcId} 对话`;
+
+  // 立刻静音：旧 NPC 的尾巴不该被听到（它的整段文本稍后会作为未读出现）
+  player.setMuted(true);
+  npcSpeaking = false;
+  updateGate();
+
+  ws.send({ type: "activate_npc", npc: npcId });
+}
+
+// ============ WS ============
+
+function bindWSHandlers() {
+  ws.on("session_started", (msg) => {
+    document.getElementById("case-title").textContent = msg.case.title;
+    npcs = msg.npcs;
+    buildSwitcher();
+    activateNpc(npcs[0].npc_id);
+    showStartOverlay();
+  });
+
+  ws.on("npc_activated", (msg) => {
+    debugLog(`npc_activated ${msg.npc}`);
+    player.setMuted(false);
+    updateGate();
+  });
+
+  ws.on("npc_stop_audio", () => {
+    debugLog("npc_stop_audio → mute");
+    player.setMuted(true);
+  });
+
+  ws.on("npc_response_started", (msg) => {
+    if (msg.npc !== state.active) return;
+    npcSpeaking = true;
+    updateGate();
+  });
+
+  ws.on("npc_response_done", (msg) => {
+    if (msg.npc !== state.active) return;
+    npcSpeaking = false;
+    updateGate();
+  });
+
+  ws.on("audio_chunk", (msg) => {
+    if (msg.npc !== state.active) return; // 后端已过滤，这里兜底
+    bubbles.addPlaceholder(msg.npc);
+    player.playAudio(msg.data);
+    updateGate();
+  });
+
+  ws.on("transcript", (msg) => {
+    // pocket = 这段对话的对象；speaker = 谁说的。
+    // 必须用消息自带的 npc，不能用 state.active —— 说完立刻切标签时，
+    // 这句话的转写可能在切换后才到达，用 active 会放错对象。
+    const pocket = msg.npc || (msg.role === "mediator" ? state.active : msg.role);
+    if (msg.role === "mediator") {
+      onMessage(pocket, "mediator", msg.text, msg.round);
+      asrText = "";   // 整段已落成气泡，回显区退场
+      return;
+    }
+    onMessage(pocket, msg.role, msg.text, msg.round);
+  });
+
+  ws.on("transcript_delta", (msg) => {
+    if (msg.role === "mediator") {
+      // 只驱动底部回显；回显区不分标签。
+      // 服务端若不下发该事件，回显退化为整段一次性出现
+      // （见 docs/reference/asr-delta-verification.md）
+      asrText += msg.delta;
+      micBar.setEcho(asrText);
+      return;
+    }
+    // NPC 的流式字幕：只有当前标签才渲染（未读的那句听不到，也不该逐字出现）。
+    // 预览不在这里更新 —— 逐字追加会把预览刷成半句话，等整段 transcript 到达时再更新。
+    bubbles.appendDelta(msg.npc || msg.role, msg.delta);
+  });
+
+  ws.on("session_ended", () => {
+    window.location.href = "./index.html";
+  });
+
+  ws.on("error", (msg) => showToast("连接异常：" + msg.message));
+}
+
+/** 消息落库 + 分流：正在看 → 渲染气泡；没在看 → 计未读 + 更新预览。 */
+function onMessage(pocket, speaker, text, round) {
+  bubbles.addMessage(pocket, speaker, text, round);
+
+  if (speaker === "mediator") {
+    // 调解员的气泡不进任何标签的预览 —— 预览展示的是"这个角色最后说了什么"。
+    micBar.setEchoIdle();
+    return;
+  }
+
+  if (pocket !== state.active) {
+    state.unread[pocket] = (state.unread[pocket] || 0) + 1;
+    switcher.setUnread(pocket, state.unread[pocket]);
+    debugLog(`unread ${pocket} = ${state.unread[pocket]}`);
+  }
+  switcher.setPreview(pocket, previewText(pocket));
+}
+
+/** 预览取该对话对象最后一条已落定的消息。 */
+function previewText(pocket) {
+  const last = bubbles.lastMessage(pocket);
+  return (last && last.text) || "";
+}
+
+/**
+ * 一次性"开始谈话"蒙层。
+ *
+ * 为什么必须有：AudioContext 必须在**用户手势的同步段**里创建 + resume，
+ * 否则它会停在 suspended，AudioWorklet 的 process() 根本不会被调用。
+ * 从首页点进来的那次点击属于上一个页面，手势上下文不会带到新页面。
+ *
+ * 这不是"按住说话"回来了 —— 整个对话过程仍然零操作，只是开场点一次。
+ */
+function showStartOverlay() {
+  const overlay = document.createElement("div");
+  overlay.className = "permission-overlay";
+
+  const content = document.createElement("div");
+  content.className = "permission-overlay__content";
+  const title = document.createElement("h3");
+  title.textContent = "准备开始";
+  const body = document.createElement("p");
+  body.textContent = "点击下方按钮授权麦克风。之后直接说话即可，无需再按任何按钮。";
+  const btn = document.createElement("button");
+  btn.className = "start-btn";
+  btn.textContent = "开始谈话";
+  content.append(title, body, btn);
+  overlay.appendChild(content);
+  document.body.appendChild(overlay);
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.textContent = "正在启动…";
+    try {
+      // capture.start() 的第一段是同步的（建 context + resume），
+      // 所以这里必须在 await 之前就进入它 —— 不能先 await 别的东西。
+      await capture.start();
+      debugLog(`capture started @${capture.sampleRate}Hz`);
+      overlay.remove();
+      updateGate();
+    } catch (err) {
+      overlay.remove();
+      showPermissionOverlay(err.message);
+    }
+  });
 }
 
 function showPermissionOverlay(msg) {
   const $overlay = document.createElement("div");
   $overlay.className = "permission-overlay";
-  $overlay.innerHTML = `
-    <div class="permission-overlay__content">
-      <h3>需要麦克风权限</h3>
-      <p style="margin: 12px 0;">${escapeHtml(msg)}</p>
-      <p style="font-size: 13px;">请在浏览器设置中允许麦克风权限后刷新页面。</p>
-    </div>
-  `;
+  const $content = document.createElement("div");
+  $content.className = "permission-overlay__content";
+  const h3 = document.createElement("h3");
+  h3.textContent = "需要麦克风权限";
+  const p1 = document.createElement("p");
+  p1.textContent = msg;
+  const p2 = document.createElement("p");
+  p2.textContent = "请在浏览器设置中允许麦克风权限后刷新页面。";
+  $content.append(h3, p1, p2);
+  $overlay.appendChild($content);
   document.body.appendChild($overlay);
 }
 
-function renderAvatars() {
-  const $row = document.getElementById("avatar-row");
-  $row.innerHTML = "";
-  avatarButtons.clear();
-  for (const npc of npcs) {
-    const btn = new AvatarButton(npc, (npcId) => {
-      // !!! 本地立刻切断旧 NPC 音频,不等服务端往返。
-      // 否则切换瞬间旧 NPC 的尾巴还能听到 ~100ms(从 frontend → backend → frontend 一圈)。
-      // 字幕也要立即冻结,不要让旧 NPC 的尾字继续往前端飞。
-      if (activeNpc && activeNpc !== npcId) transcript.interrupt(activeNpc);
-      audio.setMuted(true);
-      ws.send({ type: "activate_npc", npc: npcId });
-    });
-    avatarButtons.set(npc.npc_id, btn);
-    $row.appendChild(btn.element);
+function pcmBytesToBase64(uint8Array) {
+  let binary = "";
+  for (let i = 0; i < uint8Array.length; i++) {
+    binary += String.fromCharCode(uint8Array[i]);
   }
+  return btoa(binary);
 }
 
-function setActiveNpc(npcId) {
-  activeNpc = npcId;
-  avatarButtons.forEach((btn, id) => btn.setActive(id === npcId));
-  const $status = document.getElementById("training-status");
-  const npc = npcs.find(n => n.npc_id === npcId);
-  if (npc) {
-    const $name = document.createElement("span");
-    $name.className = "training-status__name";
-    $name.textContent = npc.name;
-    $status.replaceChildren(document.createTextNode("正在与 "), $name, document.createTextNode(" 通话"));
-    showToast(`正在切换至${npc.display_name || npc.name}`);
-  }
-}
-
-function bindWSHandlers({ transcript, hintBar }) {
-  ws.on("session_started", (msg) => {
-    currentCase = msg.case;
-    document.getElementById("case-title").textContent = currentCase.title;
-    npcs = msg.npcs;
-    renderAvatars();
-    if (npcs.length > 0) {
-      setActiveNpc(npcs[0].npc_id);
-      ws.send({ type: "activate_npc", npc: npcs[0].npc_id });
-    }
-  });
-
-  ws.on("npc_activated", (msg) => {
-    debugLog(`npc_activated: ${msg.npc} (unmute)`);
-    // 解除静音(旧 NPC 的音频已被 npc_stop_audio + setMuted(true) 阶段静音)
-    audio.setMuted(false);
-    setActiveNpc(msg.npc);
-  });
-  // 服务端切换 NPC 时,先发这个 → 静音 + 停止所有正在播放的 source,
-  // 等 npc_activated 到达再解除静音。这样能彻底杜绝旧 NPC 的尾巴音频。
-  ws.on("npc_stop_audio", () => {
-    debugLog(`npc_stop_audio (mute+stop)`);
-    audio.setMuted(true);
-  });
-  ws.on("transcript", (msg) => {
-    debugLog(`transcript [${msg.role}]: ${msg.text.slice(0, 40)}${msg.text.length > 40 ? "..." : ""}`);
-    transcript.add(msg.role, msg.text, msg.round);
-  });
-  ws.on("transcript_delta", (msg) => {
-    // 流式转写(NPC 说话时 Aliyun 推的逐字事件)。
-    // appendDelta 会把文字追加到该角色的最新一行,占位行("正在说话…")会被自动替换。
-    if (msg.delta) transcript.appendDelta(msg.role, msg.delta);
-  });
-  ws.on("npc_response_started", (msg) => {
-    // 新一轮 NPC 响应开始,字幕恢复接收
-    if (msg.npc) transcript.beginStream(msg.npc);
-  });
-  ws.on("audio_chunk", (msg) => {
-    _recvChunks++;
-    // NPC 切换时重置计数,并给新 NPC 插一行"正在说话…"占位
-    if (_recvNpc !== msg.npc) {
-      debugLog(`audio RECV switch: ${_recvNpc || "(none)"} -> ${msg.npc}`);
-      _recvNpc = msg.npc;
-      _recvChunks = 1;
-      // 新一轮 NPC 开口:塞占位行,等 transcript 事件到达时由 add() 替换
-      transcript.addPlaceholder(msg.npc);
-    }
-    if (_recvChunks === 1 || _recvChunks % 10 === 1) {
-      debugLog(`audio RECV #${_recvChunks} from ${msg.npc} b64len=${msg.data.length}`);
-    }
-    audio.playAudio(msg.data);
-  });
-  ws.on("evaluator_hint", (msg) => hintBar.add(msg));
-  ws.on("session_ended", () => {
-    window.location.href = "./index.html";
-  });
-  ws.on("error", (msg) => showToast("连接异常：" + msg.message));
-}
-
-function bindEndButton() {
-  document.getElementById("end-btn").addEventListener("click", (e) => {
-    e.preventDefault();
-    if (confirm("确定要结束本次训练并返回首页吗？")) {
-      ws.send({ type: "end_session" });
-    }
-  });
-}
-
-function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
+function bindExitButton() {
+  document.getElementById("exit-btn").addEventListener("click", () => exitModal.open());
 }
 
 function init() {
-  const components = initComponents();
-  bindWSHandlers(components);
-  bindEndButton();
+  initComponents();
+  bindWSHandlers();
+  bindExitButton();
   ws.connect();
 }
 

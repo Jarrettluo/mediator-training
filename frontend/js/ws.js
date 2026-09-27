@@ -6,11 +6,12 @@ export class TrainingWS {
     this.handlers = {
       session_started: [],
       npc_activated: [],
+      npc_stop_audio: [],
       npc_response_started: [],
+      npc_response_done: [],
       transcript: [],
       transcript_delta: [],
       audio_chunk: [],
-      evaluator_hint: [],
       session_ended: [],
       error: [],
     };
