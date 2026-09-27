@@ -1,4 +1,4 @@
-/* 训练页样式：仅作用于 .training-app，角色配色取自 theme.css 的 --consumer-*/--operator-* */
+/* 训练页样式：仅作用于 .training-app，角色配色取自 theme.css 的 --consumer-* 与 --operator-* 系列 token */
 
 .training-app {
   display: flex;
