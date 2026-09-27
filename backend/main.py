@@ -174,8 +174,6 @@ class ActiveSession:
         self.npc_responses_done: dict[str, asyncio.Event] = {
             npc_id: asyncio.Event() for npc_id in session.npc_sessions
         }
-        # 被中断的 NPC,丢弃其后续 transcript/transcript_delta,直到新 response.created
-        self._suppressed_npcs: set[str] = set()
         # 把 NpcSession 的回调接过来
         self._install_callbacks()
 
@@ -187,10 +185,6 @@ class ActiveSession:
             npc.client._callbacks["on_transcript_partial"] = lambda role, delta, _npc_id=npc_id: self._on_npc_transcript_delta(_npc_id, role, delta)
             npc.client._callbacks["on_response_started"] = lambda response_id, _npc_id=npc_id: self._on_npc_response_started(_npc_id, response_id)
             npc.client._callbacks["on_response_done"] = lambda _npc_id=npc_id: self._on_npc_response_done(_npc_id)
-
-    def suppress_npc_transcript(self, npc_id: str) -> None:
-        """打断后丢弃该 NPC 的 transcript / transcript_delta,直到新 response.created 出现。"""
-        self._suppressed_npcs.add(npc_id)
 
     async def _on_npc_audio(self, npc_id: str, audio_b64: str):
         # 只转发客户端当前激活 NPC 的音频。
@@ -213,13 +207,6 @@ class ActiveSession:
             await self._ws_send({"type": "audio_chunk", "npc": npc_id, "data": audio_b64})
 
     async def _on_npc_transcript(self, npc_id: str, role: str, text: str):
-        # 被取消响应的整段转写不能落库,也不能覆盖前端已冻结的字幕
-        if npc_id in self._suppressed_npcs:
-            logger.debug(
-                f"[{self.session.session_id[:8]}] transcript DROP npc={npc_id} "
-                f"(suppressed) text={text[:40]}"
-            )
-            return
         # 写入 transcript log
         if role == "assistant":
             role_label = npc_id
@@ -233,7 +220,13 @@ class ActiveSession:
         ))
         if hasattr(self, "_ws_send"):
             await self._ws_send({
-                "type": "transcript", "role": role_label, "text": text, "round": self.tracker.current_round
+                "type": "transcript",
+                "role": role_label,
+                "text": text,
+                "round": self.tracker.current_round,
+                # npc 对 NPC 发言就是它自己，对调解员发言则是"这句话说给谁听"。
+                # 前端据此把调解员气泡放进正确的标签，而不是当前的 active 标签。
+                "npc": npc_id,
             })
         # 检查 completion signals(NPC 发言时)
         if role_label in ("consumer", "operator"):
@@ -244,8 +237,6 @@ class ActiveSession:
         # 切换 NPC 后,旧 NPC 的尾部字增量应被丢弃,不要覆盖前端冻结的文字
         if self._frontend_active_npc and npc_id != self._frontend_active_npc:
             return
-        if npc_id in self._suppressed_npcs:
-            return
         role_label = npc_id if role == "assistant" else "mediator"
         if hasattr(self, "_ws_send"):
             await self._ws_send({
@@ -253,8 +244,7 @@ class ActiveSession:
             })
 
     async def _on_npc_response_started(self, npc_id: str, response_id: str) -> None:
-        """Aliyun response.created 到达 → 该 NPC 进入新响应,解除字幕抑制。"""
-        self._suppressed_npcs.discard(npc_id)
+        """Aliyun response.created 到达 → 通知前端该 NPC 开始新一轮响应。"""
         if hasattr(self, "_ws_send"):
             await self._ws_send({
                 "type": "npc_response_started",
@@ -264,6 +254,9 @@ class ActiveSession:
 
     async def _on_npc_response_done(self, npc_id: str):
         self.npc_responses_done[npc_id].set()
+        # 下发给前端：半双工门控需要知道 NPC 这一轮说完了（音频可能还在播）。
+        if hasattr(self, "_ws_send"):
+            await self._ws_send({"type": "npc_response_done", "npc": npc_id})
 
 
 @app.websocket("/ws/{session_id}")
@@ -346,29 +339,6 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                         f"-> {router.active_npc}"
                     )
                 await router.feed_mediator_audio(audio_bytes)
-
-            elif msg_type == "ptt_release":
-                # PTT 按钮松开 → 手动模式下提交音频并触发响应。
-                # (NPC 的 turn_detection 为 null,Aliyun 不会自动响应,
-                # 必须显式 commit + create。否则 NPC 永远不会开始生成。)
-                active_npc_id = router.active_npc
-                logger.info(
-                    f"[{session_id[:8]}] PTT_RELEASE active={active_npc_id}"
-                )
-                # 先打断当前 NPC 可能在说话的内容(字幕立即冻结,音频也立刻切),
-                # 避免这次 PTT 的回声 / 旧响应尾巴污染面板。
-                if active_npc_id:
-                    ctx.suppress_npc_transcript(active_npc_id)
-                    await router.interrupt_active()
-                    npc = session.npc_sessions[active_npc_id]
-                    try:
-                        await npc.client.commit_and_respond()
-                        logger.info(
-                            f"[{session_id[:8]}] PTT_RELEASE sent commit+create "
-                            f"to {active_npc_id}"
-                        )
-                    except Exception as e:
-                        logger.warning(f"commit_and_respond failed: {e}")
 
             elif msg_type == "end_session":
                 # 先确认告诉客户端"已结束",再异步清理 NPCs,避免 Aliyun 关闭

@@ -108,43 +108,6 @@ def make_active_session():
 
 
 @pytest.mark.asyncio
-async def test_interrupted_transcript_is_blocked_until_new_response_starts():
-    """打断后丢弃旧增量，新 response.created 到达后才恢复字幕。"""
-    ctx, _ = make_active_session()
-    ctx.suppress_npc_transcript("consumer")
-
-    await ctx._on_npc_transcript_delta("consumer", "assistant", "旧响应尾字")
-    ctx._ws_send.assert_not_awaited()
-
-    await ctx._on_npc_response_started("consumer", "resp_new")
-    ctx._ws_send.assert_awaited_once_with({
-        "type": "npc_response_started",
-        "npc": "consumer",
-        "response_id": "resp_new",
-    })
-
-    ctx._ws_send.reset_mock()
-    await ctx._on_npc_transcript_delta("consumer", "assistant", "新响应")
-    ctx._ws_send.assert_awaited_once_with({
-        "type": "transcript_delta",
-        "role": "consumer",
-        "delta": "新响应",
-    })
-
-
-@pytest.mark.asyncio
-async def test_interrupted_final_transcript_is_not_logged_or_forwarded():
-    """被取消响应的完整转写不能落库，也不能覆盖前端已冻结文字。"""
-    ctx, log = make_active_session()
-    ctx.suppress_npc_transcript("consumer")
-
-    await ctx._on_npc_transcript("consumer", "assistant", "未播放完的完整回答")
-
-    log.append.assert_not_called()
-    ctx._ws_send.assert_not_awaited()
-
-
-@pytest.mark.asyncio
 async def test_inactive_npc_transcript_delta_is_not_forwarded():
     """切换 NPC 后，旧 NPC 的残留文字增量应被丢弃。"""
     ctx, _ = make_active_session()
@@ -153,3 +116,39 @@ async def test_inactive_npc_transcript_delta_is_not_forwarded():
     await ctx._on_npc_transcript_delta("consumer", "assistant", "旧 NPC 尾字")
 
     ctx._ws_send.assert_not_awaited()
+
+
+@pytest.fixture
+def active_session_ctx():
+    """返回 (ctx, sent),sent 收集所有下发到前端的 WS 消息。"""
+    ctx, _ = make_active_session()
+    sent = []
+
+    async def collect(data):
+        sent.append(data)
+
+    ctx._ws_send = collect
+    return ctx, sent
+
+
+@pytest.mark.asyncio
+async def test_mediator_transcript_carries_target_npc(active_session_ctx):
+    """调解员的整段转写必须带 npc 字段，前端才知道气泡该进哪个标签。"""
+    ctx, sent = active_session_ctx
+
+    await ctx._on_npc_transcript("consumer", "user", "王女士您好", )
+
+    msg = [m for m in sent if m["type"] == "transcript"][0]
+    assert msg["role"] == "mediator"
+    assert msg["npc"] == "consumer"
+    assert msg["text"] == "王女士您好"
+
+
+@pytest.mark.asyncio
+async def test_npc_response_done_is_forwarded(active_session_ctx):
+    """response.done 必须下发给前端 —— 半双工门控靠它解除暂停。"""
+    ctx, sent = active_session_ctx
+
+    await ctx._on_npc_response_done("consumer")
+
+    assert {"type": "npc_response_done", "npc": "consumer"} in sent
