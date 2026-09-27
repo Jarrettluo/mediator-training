@@ -1,5 +1,8 @@
 // 后端 REST API 封装
-const API_BASE = window.location.origin;
+// [server-dev 补丁] 支持子路径部署(如 /trainning-dev/):从页面路径推导挂载前缀,
+// 根路径部署时推导结果为空串,行为与原版完全一致。
+const APP_BASE = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
+const API_BASE = window.location.origin + APP_BASE;
 
 export async function listCases() {
   const r = await fetch(`${API_BASE}/api/cases`);

@@ -93,6 +93,17 @@ export function floatToPCM16(samples) {
   return new Uint8Array(buffer);
 }
 
+/**
+ * [server-dev 补丁] 子路径部署兼容:把根路径 worklet URL 解析到页面挂载前缀下。
+ * 只在 start() 里调用,constructor 保持纯净(前端单测在无 DOM 环境直接 new,
+ * 且模块以 data: URL 导入,不能引外部依赖)。
+ */
+function resolveWorkletUrl(url) {
+  if (!url || !url.startsWith("/")) return url;
+  const base = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
+  return base + url;
+}
+
 /** 连续采集：麦克风 → AudioWorklet → 16k 重采样 → 40ms 聚合 → onChunk(PCM16)。 */
 export class AudioCapture {
   constructor({ workletUrl = "/audio-worklet-processor.js", targetMs = 40 } = {}) {
@@ -122,7 +133,7 @@ export class AudioCapture {
     this.sampleRate = this._ctx.sampleRate;
     console.log(`[capture] AudioContext sampleRate=${this.sampleRate} state=${this._ctx.state}`);
 
-    await this._ctx.audioWorklet.addModule(this.workletUrl);
+    await this._ctx.audioWorklet.addModule(resolveWorkletUrl(this.workletUrl));
 
     this._stream = await navigator.mediaDevices.getUserMedia({
       audio: {

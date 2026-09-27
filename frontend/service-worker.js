@@ -32,7 +32,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
   // WebSocket 和 API 请求不走缓存
-  if (url.protocol === "ws:" || url.protocol === "wss:" || url.pathname.startsWith("/api/")) {
+  // [server-dev 补丁] startsWith("/api/") → includes("/api/"):兼容 /trainning-dev/ 子路径部署
+  if (url.protocol === "ws:" || url.protocol === "wss:" || url.pathname.includes("/api/")) {
     return;
   }
 

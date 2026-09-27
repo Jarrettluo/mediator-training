@@ -20,7 +20,9 @@ export class TrainingWS {
   }
 
   connect() {
-    const url = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws/${this.sessionId}`;
+    // [server-dev 补丁] 子路径部署兼容:WS 前缀同样从页面路径推导(根部署得到空串)
+    const base = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
+    const url = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${base}/ws/${this.sessionId}`;
     this.ws = new WebSocket(url);
     this.ws.onopen = () => {
       this.reconnectAttempts = 0;

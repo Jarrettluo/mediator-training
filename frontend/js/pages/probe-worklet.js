@@ -22,7 +22,9 @@ function log(msg) {
 function connectWs(sessionId) {
   return new Promise((resolve, reject) => {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    ws = new WebSocket(`${proto}//${window.location.host}/ws/${sessionId}`);
+    // [server-dev 补丁] 子路径部署兼容
+    const base = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
+    ws = new WebSocket(`${proto}//${window.location.host}${base}/ws/${sessionId}`);
     ws.onopen = () => {
       $("wsstate").textContent = "已连接";
       $("wsstate").className = "ok";

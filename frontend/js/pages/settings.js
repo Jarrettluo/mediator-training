@@ -46,7 +46,9 @@ function renderShell() {
 async function checkHealth() {
   const $status = document.getElementById("health-status");
   try {
-    const response = await fetch("/api/health");
+    // [server-dev 补丁] 子路径部署兼容
+    const base = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
+    const response = await fetch(`${base}/api/health`);
     if (!response.ok) throw new Error(String(response.status));
     $status.textContent = "正常";
     $status.classList.add("settings__value--ok");
