@@ -1,13 +1,22 @@
-// 对话气泡区：按角色分库存消息，只渲染当前视图角色的那部分。
+// 对话气泡区：一个标签 = 一段与某个 NPC 的对话（pocket）。
 //
-// 为什么要"分库存但不分库渲染"：非活跃角色的整段转写照常从后端到达（未读角标要用），
+// 存储按 **对话对象**（pocket = consumer / operator）分库，消息自带 **说话人**
+// （speaker = consumer / operator / mediator）决定样式。
+// 不能按 speaker 分库 —— 调解员的话必须落在"他正在对谁说话"的那个标签里，
+// 否则 mediator 的气泡既进不了 consumer 也进不了 operator，永远渲染不出来。
+//
+// 为什么要"分库存但不分库渲染"：非活跃标签的整段转写照常从后端到达（未读角标要用），
 // 但它不能出现在当前屏幕上。所以存储与渲染必须分开。
-const ROLES = ["consumer", "operator", "mediator"];
+const POCKETS = ["consumer", "operator"];
+const SPEAKERS = ["consumer", "operator", "mediator"];
 
 export class ChatBubbles {
   constructor() {
-    this._store = { consumer: [], operator: [], mediator: [] };
-    this._role = "consumer";
+    this._store = { consumer: [], operator: [] };
+    this._role = "consumer";   // 当前标签 = 对话对象
+    // 当前正在流式/占位的那一行（每个 pocket 至多一条）。
+    // 刻意不入 store —— 只有整段 transcript 落定时才成为一条真正的消息。
+    this._pending = { consumer: null, operator: null };
     this.element = this._render();
   }
 
@@ -48,11 +57,13 @@ export class ChatBubbles {
     list.scrollTop = list.scrollHeight;
   }
 
-  /** 切换视图角色：清空 DOM，用该角色已存的消息重渲染。 */
-  setRole(role) {
-    this._role = ROLES.includes(role) ? role : "consumer";
+  /** 切换标签：清空 DOM，用该对话对象已存的消息重渲染。 */
+  setRole(pocket) {
+    this._role = POCKETS.includes(pocket) ? pocket : "consumer";
     const list = this._list();
     list.innerHTML = "";
+    // 流式行不在 store 里，切走再切回时它已作废 —— 等整段落定后自然会出现。
+    this._pending = { consumer: null, operator: null };
     for (const m of this._store[this._role]) {
       list.appendChild(this._buildBubble(m.role, m.text, m.round));
     }
@@ -60,8 +71,8 @@ export class ChatBubbles {
     this._scrollToBottom();
   }
 
-  _buildBubble(role, text, round) {
-    const safe = ROLES.includes(role) ? role : "mediator";
+  _buildBubble(speaker, text, round) {
+    const safe = SPEAKERS.includes(speaker) ? speaker : "mediator";
     const el = document.createElement("div");
     el.className = `bubble bubble--${safe}`;
     el.dataset.role = safe;
@@ -70,63 +81,70 @@ export class ChatBubbles {
     return el;
   }
 
-  _lastVisible(role) {
-    const bubbles = this._list().querySelectorAll(`.bubble--${role}`);
-    return bubbles[bubbles.length - 1] || null;
-  }
+  /**
+   * 记录一条完整消息。
+   *
+   * @param {string} pocket  这条消息属于哪个对话对象（consumer / operator）
+   * @param {string} speaker 谁说的（consumer / operator / mediator）
+   *
+   * 不属于当前标签时只入库、不渲染。
+   */
+  addMessage(pocket, speaker, text, round = 0) {
+    if (!POCKETS.includes(pocket)) return;
+    const spk = SPEAKERS.includes(speaker) ? speaker : "mediator";
 
-  /** 记录一条完整消息。不属于当前视图时只入库，不渲染。 */
-  addMessage(role, text, round = 0) {
-    if (!ROLES.includes(role)) return;
-    // 已有同角色的流式行/占位行 → 原地升级为最终文本，不新增一行
-    if (role === this._role) {
-      const last = this._lastVisible(role);
-      if (last && (last.classList.contains("bubble--streaming")
-                || last.classList.contains("bubble--placeholder"))) {
-        last.classList.remove("bubble--streaming", "bubble--placeholder");
-        last.textContent = text || "";
-        if (round) last.dataset.round = String(round);
-        this._store[role].push({ role, text, round });
-        this._syncEmpty();
-        this._scrollToBottom();
-        return;
-      }
+    // 只有 NPC 本人的整段转写才顶掉它自己的流式行/占位行。
+    // 调解员的消息绝不能顶掉 NPC 的流式行 —— 那会把说话人标错。
+    if (pocket === this._role && spk === pocket && this._pending[pocket]) {
+      const el = this._pending[pocket];
+      el.classList.remove("bubble--streaming", "bubble--placeholder");
+      el.textContent = text || "";
+      if (round) el.dataset.round = String(round);
+      this._pending[pocket] = null;
+      this._store[pocket].push({ role: spk, text, round });
+      this._syncEmpty();
+      this._scrollToBottom();
+      return;
     }
-    this._store[role].push({ role, text, round });
-    if (role === this._role) {
-      this._list().appendChild(this._buildBubble(role, text, round));
+
+    this._store[pocket].push({ role: spk, text, round });
+    if (pocket === this._role) {
+      this._list().appendChild(this._buildBubble(spk, text, round));
       this._syncEmpty();
       this._scrollToBottom();
     }
   }
 
   /** NPC 音频开始播放时先插一行占位，等整段转写到达再替换。 */
-  addPlaceholder(role) {
-    if (role !== this._role) return;
-    if (this._lastVisible(role)?.classList.contains("bubble--placeholder")) return;
+  addPlaceholder(pocket) {
+    if (pocket !== this._role) return;
+    if (this._pending[pocket]) return;
     const el = document.createElement("div");
-    el.className = `bubble bubble--${role} bubble--placeholder`;
-    el.dataset.role = role;
+    el.className = `bubble bubble--${pocket} bubble--placeholder`;
+    el.dataset.role = pocket;
     el.textContent = "正在说话…";
     this._list().appendChild(el);
+    this._pending[pocket] = el;
     this._syncEmpty();
     this._scrollToBottom();
   }
 
-  /** 流式追加。只对当前视图角色生效——听不到的声音不该在屏幕上逐字出现。 */
-  appendDelta(role, delta) {
-    if (!delta || role !== this._role) return;
-    const last = this._lastVisible(role);
-    if (last && last.classList.contains("bubble--streaming")) {
-      last.textContent += delta;
-    } else if (last && last.classList.contains("bubble--placeholder")) {
-      last.classList.remove("bubble--placeholder");
-      last.classList.add("bubble--streaming");
-      last.textContent = delta;
+  /** 流式追加。只对当前标签生效——听不到的声音不该在屏幕上逐字出现。 */
+  appendDelta(pocket, delta) {
+    if (!delta || pocket !== this._role) return;
+    let el = this._pending[pocket];
+    if (el && el.classList.contains("bubble--streaming")) {
+      el.textContent += delta;
+    } else if (el) {
+      // 占位行升级为流式行
+      el.classList.remove("bubble--placeholder");
+      el.classList.add("bubble--streaming");
+      el.textContent = delta;
     } else {
-      const el = this._buildBubble(role, delta);
+      el = this._buildBubble(pocket, delta);
       el.classList.add("bubble--streaming");
       this._list().appendChild(el);
+      this._pending[pocket] = el;
       this._syncEmpty();
     }
     this._scrollToBottom();
@@ -134,21 +152,26 @@ export class ChatBubbles {
 
   /** 音频被切断时清掉还没填上文字的占位行。 */
   clearLastPlaceholder() {
-    const list = this._list();
-    const ph = list.querySelector(".bubble--placeholder");
-    if (ph) ph.remove();
+    for (const pocket of POCKETS) {
+      const el = this._pending[pocket];
+      if (el && el.classList.contains("bubble--placeholder")) {
+        el.remove();
+        this._pending[pocket] = null;
+      }
+    }
     this._syncEmpty();
   }
 
-  /** 供标签预览使用：某角色最后一条已落定的消息。 */
-  lastMessage(role) {
-    const arr = this._store[role];
+  /** 供标签预览使用：某对话对象最后一条已落定的消息。 */
+  lastMessage(pocket) {
+    const arr = this._store[pocket];
     if (!arr || arr.length === 0) return null;
     return arr[arr.length - 1];
   }
 
   reset() {
-    this._store = { consumer: [], operator: [], mediator: [] };
+    this._store = { consumer: [], operator: [] };
+    this._pending = { consumer: null, operator: null };
     this.setRole(this._role);
   }
 }
