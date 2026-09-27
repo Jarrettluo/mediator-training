@@ -13,6 +13,11 @@ export class FakeClassList {
   add(...names) { names.forEach((n) => this.values.add(n)); }
   remove(...names) { names.forEach((n) => this.values.delete(n)); }
   contains(name) { return this.values.has(name); }
+  toggle(name, force) {
+    const on = force === undefined ? !this.values.has(name) : !!force;
+    if (on) this.values.add(name); else this.values.delete(name);
+    return on;
+  }
   toString() { return [...this.values].join(" "); }
 }
 
