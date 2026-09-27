@@ -5,9 +5,9 @@
 ## 功能
 
 - 移动端 PWA,支持"添加到主屏幕"
-- 通话形式交互:点击头像切换"与谁通话"
-- 3 个 AI NPC 实时语音对话(消费者、经营者、评委)
-- 评委静默文字提示,辅助训练
+- 分标签对话:点标签切换"正在对谁说话",气泡按对话对象分栏,未读有角标
+- 2 个 AI NPC 实时语音对话(消费者、经营者)
+- 自动对讲机:全程无需按任何按钮,NPC 说话时自动暂停麦克风上传
 - 训练记录自动保存,可回看对话文字
 
 ## 技术栈
@@ -15,7 +15,7 @@
 - 后端: Python 3.10+ / FastAPI / SQLite (直接 sqlite3,无 ORM)
 - 实时语音: 阿里云 Qwen-Audio Realtime (qwen-audio-3.0-realtime-flash)
 - 前端: 纯 HTML/CSS/JS (无构建步骤) / PWA
-- 测试: pytest + pytest-asyncio (54 个测试)
+- 测试: 后端 pytest + pytest-asyncio (56 个) / 前端 node 原生 runner (40 个)
 
 ## 项目结构
 
@@ -87,9 +87,13 @@ PYTHONPATH=. .venv/Scripts/python.exe -m uvicorn backend.main:app --host 0.0.0.0
 ```bash
 cd "C:/Project/python/消费者调解"
 PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -v
+node --test "frontend/js/**/*.test.mjs"
 ```
 
-期望: 54 passed
+期望: 后端 56 passed,前端 40 passed
+
+> 前端测试**不能传目录**（`node --test frontend/js/components` 在本机 Node 24 上会把
+> 目录当成 CJS 入口解析，报 `Cannot find module`），必须用 glob 或显式文件路径。
 
 ### 添加新剧本
 
@@ -112,10 +116,15 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -v
 A: 在浏览器地址栏左侧的锁图标 → 重置权限 → 刷新页面。
 
 **Q: NPC 没回应?**
-A: 检查后端 `.env` 中 `DASHSCOPE_API_KEY` 是否正确。
+A: 依次检查:1) `.env` 中 `DASHSCOPE_API_KEY` 是否正确;2) 剧本里
+`npcs/*.json` 的 `turn_detection` 是否被配成了 `"manual"`（`"manual"` 映射为
+`None`，即关闭阿里云自动轮次检测，而此时 PTT 的显式提交已随 v2 改造删除 ——
+两者都不存在时 NPC 完全不会响应）;3) 会话是否已闲置超过约 180 秒
+（阿里云会主动断开，后端无重连）。
 
 **Q: 切换 NPC 时有卡顿?**
-A: 后端等待旧 NPC `response.done` 后切换,最多 3 秒。
+A: 切换不再打断旧 NPC —— 它会把自己那句话说完，音频被静音后文本落到自己的
+标签里计未读。所以切换本身应当零延迟，不会等待 `response.done`。
 
 **Q: Python 3.10 提示 `additional_headers` 错误?**
 A: 这是 `websockets` 库在 asyncio 旧版的兼容问题。建议升级到 Python 3.11+ 或使用 `websockets>=12` + 正确的事件循环策略。

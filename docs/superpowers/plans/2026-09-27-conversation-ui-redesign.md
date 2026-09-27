@@ -3265,7 +3265,7 @@ git commit -m "feat(training): 重写训练页为分标签气泡 + 自动对讲�
 - Consumes: Task 8/10/11/12/13 的新模块
 - Produces: 无
 
-- [ ] **Step 1: 确认旧组件已无引用**
+- [x] **Step 1: 确认旧组件已无引用**
 
 Run:
 ```bash
@@ -3274,7 +3274,7 @@ grep -rn "ptt-button\|avatar-button\|transcript-panel\|evaluator-hint\|js/audio.
 ```
 Expected: 只命中被删文件自身。若有其他命中，先改掉再继续。
 
-- [ ] **Step 2: 删文件**
+- [x] **Step 2: 删文件**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -3286,7 +3286,7 @@ git rm frontend/js/audio.js \
        frontend/js/components/evaluator-hint.js
 ```
 
-- [ ] **Step 3: 重写 session.html**
+- [x] **Step 3: 重写 session.html**
 
 覆盖 `frontend/session.html`：
 
@@ -3315,16 +3315,16 @@ git rm frontend/js/audio.js \
 </html>
 ```
 
-- [ ] **Step 4: 删 history-detail.js 的评委提示标签**
+- [x] **Step 4: 删 history-detail.js 的评委提示标签**
 
 在 `frontend/js/pages/history-detail.js` 里删掉 `evaluator_hint: "评委提示"` 这一条角色标签映射。
 （后端从未真正下发过该角色，历史表里不会有这类行。）
 
-- [ ] **Step 5: 提升 Service Worker 缓存版本**
+- [x] **Step 5: 提升 Service Worker 缓存版本**
 
 修改 `frontend/service-worker.js` 里的 `CACHE_VERSION`，把数字加 1。
 
-- [ ] **Step 6: 跑全部测试**
+- [x] **Step 6: 跑全部测试**
 
 Run:
 ```bash
@@ -3335,7 +3335,11 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 Expected: 前端全绿（`transcript-panel.test.mjs` 已随组件删除，其 3 个用例不再计入）；
 后端全绿。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**（`ce007b7`）
+
+> ⚠️ 计划原本写的是 `git add -A frontend/` —— 那会把 Task 2 尚未验证的
+> `audio-capture.js` 与 Task 2/3 的探针页一并提交，且挂在"删除旧组件"的信息下。
+> 实际执行时改成了显式列文件。
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -3358,7 +3362,9 @@ git commit -m "refactor(frontend): 删除 PTT/头像/字幕面板/评委组件�
 - Consumes: 全部前置 Task
 - Produces: 无
 
-- [ ] **Step 1: 删探针**
+- [ ] **Step 1: 删探针** ⛔ **被 Task 2 / Task 3 阻塞，不能执行。**
+  这两个探针页正是 Task 2（AudioWorklet 全链路）与 Task 3（ASR delta）**唯一的验证手段**，
+  而二者都还没跑。现在删掉等于把门永久焊死。必须等 Task 2/3 出结论后再删。
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -3373,7 +3379,13 @@ git rm frontend/probe-worklet.html frontend/js/pages/probe-worklet.js frontend/j
         return FileResponse(FRONTEND_DIR / "probe-worklet.html")
 ```
 
-- [ ] **Step 2: 更新 QA 手册**
+- [x] **Step 2: 更新 QA 手册**
+
+> ⚠️ 计划原写的是「修改 `scripts/qa_manual.md`（若不存在则创建）」并给了一份**只覆盖训练页**的
+> 替换内容。该文件本来就存在，且含 index / history / history-detail / settings / PWA / 移动端
+> 等仍然有效的用例 —— 照原样覆盖会把它们全部删掉。实际执行时改为**保留原有结构、只重写发生
+> 变化的第 2/4/5/6 节**，并修正了本就错误的后端启动命令（原为 `cd backend && uvicorn ...`，
+> 缺 PYTHONPATH 且用了裸 `uvicorn`）。
 
 修改 `scripts/qa_manual.md`（若不存在则创建）：
 
@@ -3411,7 +3423,13 @@ git rm frontend/probe-worklet.html frontend/js/pages/probe-worklet.js frontend/j
 | 4 | HTTPS | 手机 `getUserMedia` 需要安全上下文。用 `scripts/gen_https_cert.py` 生成证书后以 `--ssl-keyfile/--ssl-certfile` 起 uvicorn，访问 `:8443` |
 ```
 
-- [ ] **Step 3: 更新 CLAUDE.md**
+- [x] **Step 3: 更新 CLAUDE.md**
+
+> 执行时的两处修正：CLAUDE.md 原文说「`EvaluatorAgent` 在 `main.py:285` 被构造并挂到
+> `ctx.evaluator`」——**已不成立**，Task 4 把该类连同模块一起删了（`backend/` 下已无
+> evaluator 模块），只剩下 `case_loader.py` 里没人消费的 `evaluator_rules` 解析。
+> 另外单测示例原本指向 `test_evaluator.py`，该文件已随 Task 4 删除，改为
+> `test_case_loader.py`。
 
 `CLAUDE.md` 需要改这几处：
 
@@ -3425,11 +3443,13 @@ git rm frontend/probe-worklet.html frontend/js/pages/probe-worklet.js frontend/j
    保留 HTTPS 与无重连两条；新增一条记录
    `docs/reference/asr-delta-verification.md` 的结论。
 
-- [ ] **Step 4: 更新 README.md**
+- [x] **Step 4: 更新 README.md**
 
 把测试数量改为实际数字（用第 6 步的命令跑一遍取真实值），并同步 NPC 数量的描述。
 
-- [ ] **Step 5: 全量验证**
+- [ ] **Step 5: 全量验证** ⛔ 单测部分已跑（后端 56 / 前端 40，全绿），
+  但「按 QA 手册走一遍桌面部分」**被 Task 3 阻塞** —— 剧本 `turn_detection` 仍是 `"manual"`，
+  NPC 不会响应，走不出第 4/5 节任何一条。
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -3439,7 +3459,12 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 
 再按 `scripts/qa_manual.md` 的桌面部分走一遍（真机部分需人工）。
 
-- [ ] **Step 6: 提交**
+- [ ] **Step 6: 提交** —— 已按下面的信息提交了 Step 2/3/4 **文档部分**；
+  Step 1（删探针）与 Step 5 的桌面走查仍待 Task 2/3 落地后才能收尾。
+
+> ⚠️ 计划原本写的是 `git add -A` —— 会把仓库根那两个未跟踪目录
+> （`改进意见/`、`真实的剧本/`）以及 Task 2/3 的探针一起提交进来。**不要**照跑，
+> 用显式文件列表。这两个目录至今未入库，属于本地素材。
 
 ```bash
 cd "C:/Project/python/消费者调解"
