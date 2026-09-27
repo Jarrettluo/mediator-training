@@ -14,7 +14,9 @@
 
 - 后端启动必须 `cd backend/` 且 `PYTHONPATH=<项目根>`，两者缺一不可（见 `CLAUDE.md`）。
 - 后端测试：`cd "C:/Project/python/消费者调解" && PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q`
-- 前端测试：`node --test frontend/js/components/`（node 原生 runner，零依赖）。
+- 前端测试：`node --test "frontend/js/**/*.test.mjs"`（node 原生 runner，零依赖）。
+  **不能传目录** —— 本机 Node 24 会把目录当 CJS 入口解析，报
+  `Cannot find module .../components`；必须用 glob 或显式文件路径。
 - 前端无构建步骤：ES module 直接 `<script type="module">`，禁止引入打包器或框架。
 - 训练页必须用 `100dvh` + `body.training-active` 锁页面滚动，只有内容区内部滚动。
 - 麦克风必须接 silent sink（gain=0），**绝不能**把采集节点接到 `destination`（麦克风→扬声器反馈）。
@@ -769,7 +771,7 @@ git commit -m "chore(script): turn_detection 改 server_vad，记录 ASR delta �
 **背景：** `EvaluatorAgent` 是死代码（`on_mediator_utterance()` 从未被调用过），且新原型只有
 2 个标签。去掉它同时把会话从 3 条阿里云连接降到 2 条。
 
-- [ ] **Step 1: 改 REQUIRED_NPCS 并跑测试确认失败**
+- [x] **Step 1: 改 REQUIRED_NPCS 并跑测试确认失败**
 
 修改 `backend/case_loader.py:69`：
 
@@ -783,7 +785,7 @@ cd "C:/Project/python/消费者调解" && PYTHONPATH=. .venv/Scripts/python.exe 
 ```
 Expected: FAIL —— fixture 里构造的 `evaluator` NPC 不再被加载，相关断言失败。
 
-- [ ] **Step 2: 改 ActiveSession 去掉 evaluator**
+- [x] **Step 2: 改 ActiveSession 去掉 evaluator**
 
 修改 `backend/main.py`。
 
@@ -818,7 +820,7 @@ from backend.evaluator import EvaluatorAgent
     ctx = ActiveSession(session, log, router, tracker)
 ```
 
-- [ ] **Step 3: 删 evaluator 死代码与剧本文件**
+- [x] **Step 3: 删 evaluator 死代码与剧本文件**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -830,7 +832,7 @@ git rm scripts/case_art_closure/npcs/evaluator.json
 但**保留** `RoundTracker` 本体与 `rounds.json` 的 `evaluator_rules` 解析——回合号仍写入
 transcript 进历史详情页，规则字段保留解析是为了将来恢复评委时不用改剧本格式。
 
-- [ ] **Step 4: 修 fixture**
+- [x] **Step 4: 修 fixture**
 
 Run:
 ```bash
@@ -843,12 +845,12 @@ cd "C:/Project/python/消费者调解" && PYTHONPATH=. .venv/Scripts/python.exe 
   并把「连接数 == 3」的断言改成 `== 2`；
 - `test_main.py`：删掉所有涉及 `evaluator` 的构造与断言。
 
-- [ ] **Step 5: 跑测试确认通过**
+- [x] **Step 5: 跑测试确认通过**
 
 Run: `cd "C:/Project/python/消费者调解" && PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q`
 Expected: PASS（用例数比改动前少 5 个左右，全绿）。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -875,7 +877,7 @@ NPC 把当前这句说完——文本落到自己的标签并计未读，音频�
 这句话会说完**，所以这个改动必须做。
 `old.is_active = False` **必须保留**——音频隔离靠它，不是靠 `cancel_response()`。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 在 `backend/tests/test_audio_router.py` 末尾追加：
 
@@ -904,7 +906,7 @@ async def test_interrupt_active_is_gone():
 > 改这一行的取用方式，但**三个断言必须都在**：`await_count == 0`、旧的 `is_active is False`、
 > 新的 `is_active is True`。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run:
 ```bash
@@ -913,7 +915,7 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/test_audio_router.
 ```
 Expected: FAIL —— `cancel_response` 被调用了一次（`await_count == 1`）；`hasattr` 为真。
 
-- [ ] **Step 3: 改 audio_router.py**
+- [x] **Step 3: 改 audio_router.py**
 
 把 `set_active` 里（第 34-39 行）的这段删掉：
 
@@ -939,7 +941,7 @@ Expected: FAIL —— `cancel_response` 被调用了一次（`await_count == 1`�
 
 整个删掉 `interrupt_active` 方法（第 65-76 行）。
 
-- [ ] **Step 4: 改 main.py 的 activate_npc 分支**
+- [x] **Step 4: 改 main.py 的 activate_npc 分支**
 
 把 `main.py:320-340` 的分支替换为：
 
@@ -966,7 +968,7 @@ Expected: FAIL —— `cancel_response` 被调用了一次（`await_count == 1`�
 注意与改动前的差异：**去掉了 `ctx.suppress_npc_transcript(old_npc)`**，
 **保留了 `npc_stop_audio`**。
 
-- [ ] **Step 5: 跑测试确认通过**
+- [x] **Step 5: 跑测试确认通过**
 
 Run:
 ```bash
@@ -975,7 +977,7 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/test_audio_router.
 ```
 Expected: PASS
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -1009,7 +1011,16 @@ git commit -m "feat(router): 切换 NPC 不再打断，让旧 NPC 说完当前�
 **为什么 mediator 的 delta 不加 `npc`：** delta 只驱动底部 ASR 回显，回显区不分标签；
 真正落成气泡的是整段 `transcript` 事件。
 
-- [ ] **Step 1: 写失败的测试**
+> ⚠️ **执行顺序警告（Step 5 删 `commit_and_respond` 之后生效）**
+> Step 5 删掉 `AliyunClient.commit_and_respond` 之后，**Task 3 Step 1 的
+> `turn_detection` → `"server_vad"` 变成硬依赖**：剧本里现在写的是 `"manual"`，
+> 映射为 `None`，也就是关掉了阿里云的自动轮次检测；而 PTT 的显式
+> `commit + response.create` 已经被删除。两者都不存在时，NPC **完全不会响应**，
+> 表现为「说完话对方一直不回」。
+> 这不是 bug，是本计划的既定顺序；但在 Task 3 Step 1 落地前，端到端跑不通。
+> （Task 2 的探针只验证音频到没到后端，不需要 NPC 响应，不受影响。）
+
+- [x] **Step 1: 写失败的测试**
 
 在 `backend/tests/test_main.py` 末尾追加：
 
@@ -1044,7 +1055,7 @@ async def test_npc_response_done_is_forwarded(active_session_ctx):
 > `active_session_ctx` fixture 若不存在，按 `test_main.py` 里既有的 `ActiveSession` 构造方式
 > 加一个（用 mock 的 `Session`，`npc_sessions` 至少含 `consumer` 与 `operator`）。
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run:
 ```bash
@@ -1053,7 +1064,7 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/test_main.py -q -k
 ```
 Expected: FAIL —— `KeyError: 'npc'`；第二条断言失败（`npc_response_done` 未下发）。
 
-- [ ] **Step 3: 补 npc 字段**
+- [x] **Step 3: 补 npc 字段**
 
 修改 `main.py` 的 `_on_npc_transcript`，把推送那段（第 236-239 行）改为：
 
@@ -1070,7 +1081,7 @@ Expected: FAIL —— `KeyError: 'npc'`；第二条断言失败（`npc_response_
             })
 ```
 
-- [ ] **Step 4: 下发 response.done**
+- [x] **Step 4: 下发 response.done**
 
 把 `_on_npc_response_done`（第 267-268 行）改为：
 
@@ -1082,7 +1093,7 @@ Expected: FAIL —— `KeyError: 'npc'`；第二条断言失败（`npc_response_
             await self._ws_send({"type": "npc_response_done", "npc": npc_id})
 ```
 
-- [ ] **Step 5: 删 PTT 链路**
+- [x] **Step 5: 删 PTT 链路**
 
 `main.py`：整个删掉 `elif msg_type == "ptt_release":` 分支（第 357-378 行）。
 同时删掉 `suppress_npc_transcript()` 方法（第 193-195 行）与 `_suppressed_npcs` 集合
@@ -1115,19 +1126,19 @@ Expected: FAIL —— `KeyError: 'npc'`；第二条断言失败（`npc_response_
 
 `aliyun_client.py`：整个删掉 `commit_and_respond` 方法（第 159-176 行）。
 
-- [ ] **Step 6: 修测试**
+- [x] **Step 6: 修测试**
 
 Run: `cd "C:/Project/python/消费者调解" && PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q`
 
 - `test_main.py`：删掉所有 `ptt_release` 用例与涉及 `_suppressed_npcs` 的断言；
 - `test_aliyun_client.py`：删掉 `commit_and_respond` 的用例。
 
-- [ ] **Step 7: 跑测试确认通过**
+- [x] **Step 7: 跑测试确认通过**
 
 Run: `cd "C:/Project/python/消费者调解" && PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q`
 Expected: PASS
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -1151,7 +1162,7 @@ git commit -m "feat(ws): 转写补 npc 字段、下发 response.done，删除 PT
 **背景（spec 5.3）：** 未读角标要求「切走后旧 NPC 说完的那句，字幕会到、音频不会」。
 `_on_npc_audio` 的丢弃逻辑**保持不变**（音频仍不下发），只有 delta 的丢弃要取消。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 在 `backend/tests/test_main.py` 末尾追加：
 
@@ -1182,7 +1193,7 @@ async def test_inactive_npc_audio_is_still_dropped(active_session_ctx):
     assert [m for m in sent if m["type"] == "audio_chunk"] == []
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run:
 ```bash
@@ -1191,7 +1202,7 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/test_main.py -q -k
 ```
 Expected: 第一个 FAIL（delta 被丢弃），第二个 PASS（音频本来就丢）。
 
-- [ ] **Step 3: 改 `_on_npc_transcript_delta`**
+- [x] **Step 3: 改 `_on_npc_transcript_delta`**
 
 把 `main.py` 的 `_on_npc_transcript_delta` 改为：
 
@@ -1210,7 +1221,7 @@ Expected: 第一个 FAIL（delta 被丢弃），第二个 PASS（音频本来就
             })
 ```
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run:
 ```bash
@@ -1219,7 +1230,7 @@ PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 ```
 Expected: PASS（全绿）
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -1251,7 +1262,7 @@ Task 13 才有干净的接口可用。
 **新增 `isPlaying` 与 `onIdle`：** 半双工门控需要「播放队列排空」这个信号，
 现有 `audio.js` 只把它记在 `_lastPlaybackEndAt` 里给别处用，没有对外通知。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 创建 `frontend/js/audio-player.test.mjs`：
 
@@ -1344,12 +1355,12 @@ test("stopAllAudio notifies onAudioCut only when something was cut", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/audio-player.test.mjs`
 Expected: FAIL —— `ENOENT`，文件不存在。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 创建 `frontend/js/audio-player.js`：
 
@@ -1449,12 +1460,12 @@ export class AudioPlayer {
 }
 ```
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/audio-player.test.mjs`
 Expected: PASS —— 5 个用例全绿。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -1480,7 +1491,7 @@ git commit -m "refactor(audio): 从 audio.js 拆出 AudioPlayer，新增 isPlayi
 都要用。先抽成共享工具，避免三份重复。`transcript-panel.test.mjs` 在本 Task 会被删掉
 （它的组件在 Task 14 删除），所以不存在「再改它」的成本。
 
-- [ ] **Step 1: 实现（这是测试基础设施，自身靠被 Task 10 使用来验证）**
+- [x] **Step 1: 实现（这是测试基础设施，自身靠被 Task 10 使用来验证）**
 
 创建 `frontend/js/test-helpers/dom.mjs`：
 
@@ -1608,7 +1619,7 @@ export async function loadModule(relativeUrl) {
 }
 ```
 
-- [ ] **Step 2: 提交**
+- [x] **Step 2: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -1630,7 +1641,7 @@ git commit -m "test: 抽出共享的极简 fake DOM 测试工具"
   - `class RoleSwitcher { constructor(opts: { npcs: NpcInfo[]; onSwitch: (npcId: string) => void }); element: HTMLElement; setActive(npcId: string): void; setUnread(npcId: string, count: number): void; setPreview(npcId: string, text: string): void; clearUnread(npcId: string): void }`
   - `NpcInfo = { npc_id, name, display_name, role_label, avatar }`（后端 `session_started` 的 `npcs` 元素原样传入）
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 创建 `frontend/js/components/role-switcher.test.mjs`：
 
@@ -1711,12 +1722,12 @@ test("setPreview updates only the target tab and truncates long text", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/components/role-switcher.test.mjs`
 Expected: FAIL —— `ENOENT`，`role-switcher.js` 不存在。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 创建 `frontend/js/components/role-switcher.js`：
 
@@ -1834,12 +1845,12 @@ export class RoleSwitcher {
 >   }
 > ```
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/components/role-switcher.test.mjs`
 Expected: PASS —— 5 个用例全绿。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -1871,7 +1882,7 @@ git commit -m "feat(ui): 新增 role-switcher 角色切换条组件"
 > `transcript-panel.js` 在 Task 14 被删，其「流式 → 整段替换」的语义在这里以新单测重新覆盖。
 > 「打断冻结」的场景随 PTT 与切换打断一起消失，不再覆盖。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 创建 `frontend/js/components/chat-bubbles.test.mjs`：
 
@@ -1969,12 +1980,12 @@ test("an empty view shows the empty hint", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/components/chat-bubbles.test.mjs`
 Expected: FAIL —— `ENOENT`，`chat-bubbles.js` 不存在。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 创建 `frontend/js/components/chat-bubbles.js`：
 
@@ -2133,12 +2144,12 @@ export class ChatBubbles {
 }
 ```
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/components/chat-bubbles.test.mjs`
 Expected: PASS —— 8 个用例全绿。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -2162,7 +2173,7 @@ git commit -m "feat(ui): 新增 chat-bubbles 分角色气泡组件"
   - `class MicStatusBar { constructor(); element: HTMLElement; setActive(npcId: string, speakName: string): void; setEcho(text: string): void; setEchoIdle(): void; setPaused(paused: boolean): void }`
   - `class ExitModal { constructor(opts: { onConfirm: () => void }); element: HTMLElement; open(): void; close(): void; readonly isOpen: boolean }`
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 创建 `frontend/js/components/mic-status-bar.test.mjs`：
 
@@ -2279,12 +2290,12 @@ test("clicking inside the dialog does not close it", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
-Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/components/`
+Run: `cd "C:/Project/python/消费者调解" && node --test "frontend/js/**/*.test.mjs"`
 Expected: FAIL —— `mic-status-bar.js` / `exit-modal.js` 不存在。
 
-- [ ] **Step 3: 实现 mic-status-bar.js**
+- [x] **Step 3: 实现 mic-status-bar.js**
 
 ```js
 // 底部区域：ASR 回显 + 麦克风状态条
@@ -2357,7 +2368,7 @@ export class MicStatusBar {
 }
 ```
 
-- [ ] **Step 4: 实现 exit-modal.js**
+- [x] **Step 4: 实现 exit-modal.js**
 
 ```js
 // 退出二次确认弹窗
@@ -2422,12 +2433,12 @@ export class ExitModal {
 }
 ```
 
-- [ ] **Step 5: 跑测试确认通过**
+- [x] **Step 5: 跑测试确认通过**
 
-Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/components/`
+Run: `cd "C:/Project/python/消费者调解" && node --test "frontend/js/**/*.test.mjs"`
 Expected: PASS —— `mic-status-bar`(5) + `exit-modal`(6) + `role-switcher`(5) + `chat-bubbles`(8) = 24 个用例全绿。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
@@ -3316,10 +3327,10 @@ git rm frontend/js/audio.js \
 Run:
 ```bash
 cd "C:/Project/python/消费者调解"
-node --test frontend/js/components/
+node --test "frontend/js/**/*.test.mjs"
 PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 ```
-Expected: 前端 24 个用例通过（`transcript-panel.test.mjs` 已删，它的 3 个用例不再计入）；
+Expected: 前端全绿（`transcript-panel.test.mjs` 已随组件删除，其 3 个用例不再计入）；
 后端全绿。
 
 - [ ] **Step 7: 提交**
@@ -3402,7 +3413,7 @@ git rm frontend/probe-worklet.html frontend/js/pages/probe-worklet.js frontend/j
 
 `CLAUDE.md` 需要改这几处：
 
-1. 「测试」小节：把前端命令改为 `node --test frontend/js/components/`，测试数量按实际更新；
+1. 「测试」小节：把前端命令改为 `node --test "frontend/js/**/*.test.mjs"`，测试数量按实际更新；
 2. 「架构 → 关键不变量」：删掉 PTT 相关段落，改为描述 `turn_detection: server_vad` +
    半双工门控；
 3. 「架构 → 会话装配」：把「3 个 NpcSession」改为「2 个」，并同步改数据流图里的
@@ -3420,7 +3431,7 @@ git rm frontend/probe-worklet.html frontend/js/pages/probe-worklet.js frontend/j
 
 ```bash
 cd "C:/Project/python/消费者调解"
-node --test frontend/js/components/ frontend/js/
+node --test "frontend/js/**/*.test.mjs"
 PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 ```
 
@@ -3484,6 +3495,21 @@ git commit -m "chore: 删除验证探针，更新 QA 手册与项目文档"
    AudioWorklet 的 `process()` 不会被调用。从首页点进来的那次点击属于上一个页面，
    手势上下文不带入新页面。这与被否掉的「每次发言先按一下」是两回事——整个对话过程
    仍然零操作，只是开场点一次。**这是本计划相对 spec 唯一增加的用户可见交互。**
+
+**执行期间发现的计划缺陷（Task 4–12 已修，记录备查）**
+
+1. **Task 6 / Task 7 的测试片段把 `_ws_send` 写成 `sent.append`。** `_ws_send` 是被 `await`
+   调用的，而 `list.append` 返回 `None` → `TypeError`。已改为
+   `active_session_ctx` fixture 返回的 async 收集器。
+2. **Task 9 的 `FakeElement` 把 `scrollHeight` 同时写成构造字段和原型 getter。**
+   原型上只有 getter 时，严格模式（ES module）下赋值直接抛 `TypeError`。
+   已删掉构造字段。另加了「不支持的选择器直接抛错」的守卫——原实现会静默返回空，
+   让测试给出误导性失败（例如复合选择器 `.tab[data-npc="x"]` 匹配不到任何东西）。
+3. **Task 11 的 `_syncEmpty()` 按 store 判断空态。** 占位行（"正在说话…"）尚未进 store，
+   于是会出现「占位气泡 + 空态提示」同时显示。已改为按 `list.children.length` 判断。
+4. **`node --test <目录>` 在本机 Node 24 上不可用** —— 目录被当成 CJS 入口解析，
+   报 `Cannot find module .../components`。全部改用 `node --test "frontend/js/**/*.test.mjs"`。
+   Task 12 的 Step 2 若照原样跑，会因这个原因"失败"而不是因为文件不存在。
 
 **类型一致性**
 
