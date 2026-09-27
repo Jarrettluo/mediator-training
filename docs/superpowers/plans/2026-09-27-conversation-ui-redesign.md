@@ -74,7 +74,7 @@
 不能整块独立做——44.1kHz 时 `ratio = 2.75625` 不是整数，逐块独立处理会在每块边界丢样本，
 累积漂移。因此 `StreamResampler` 必须跨块保留未消费的尾样本。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 创建 `frontend/js/audio-capture.test.mjs`：
 
@@ -155,12 +155,12 @@ test("floatToPCM16 clamps and writes little-endian signed 16-bit", () => {
 });
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/audio-capture.test.mjs`
 Expected: FAIL —— `Cannot find module`/`ENOENT` 读不到 `audio-capture.js`。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 创建 `frontend/js/audio-capture.js`：
 
@@ -261,12 +261,12 @@ export function floatToPCM16(samples) {
 }
 ```
 
-- [ ] **Step 4: 跑测试确认通过**
+- [x] **Step 4: 跑测试确认通过**
 
 Run: `cd "C:/Project/python/消费者调解" && node --test frontend/js/audio-capture.test.mjs`
 Expected: PASS —— 7 个用例全绿。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 cd "C:/Project/python/消费者调解"
