@@ -92,3 +92,131 @@ export function floatToPCM16(samples) {
   }
   return new Uint8Array(buffer);
 }
+
+/** 连续采集：麦克风 → AudioWorklet → 16k 重采样 → 40ms 聚合 → onChunk(PCM16)。 */
+export class AudioCapture {
+  constructor({ workletUrl = "/audio-worklet-processor.js", targetMs = 40 } = {}) {
+    this.workletUrl = workletUrl;
+    this.targetMs = targetMs;
+    this.onChunk = null;
+    this.onDiag = null;
+    this.onStateChange = null;
+    this.sampleRate = null;
+    this._ctx = null;
+    this._node = null;
+    this._sink = null;
+    this._stream = null;
+    this._source = null;
+    this._resampler = null;
+    this._aggregator = null;
+    this._paused = false;
+  }
+
+  async start() {
+    // 必须同步创建 + resume：调用方要在用户手势的同步段里进入本函数，
+    // 一旦先 await getUserMedia 再 resume()，手势上下文已失效（resume 静默失败）。
+    if (!this._ctx) this._ctx = new AudioContext();
+    if (this._ctx.state === "suspended") {
+      this._ctx.resume().catch((e) => console.error("[capture] resume failed:", e));
+    }
+    this.sampleRate = this._ctx.sampleRate;
+    console.log(`[capture] AudioContext sampleRate=${this.sampleRate} state=${this._ctx.state}`);
+
+    await this._ctx.audioWorklet.addModule(this.workletUrl);
+
+    this._stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: false,
+      },
+    });
+
+    this._resampler = new StreamResampler(this.sampleRate, 16000);
+    this._aggregator = new ChunkAggregator(16000, this.targetMs);
+
+    this._source = this._ctx.createMediaStreamSource(this._stream);
+    this._node = new AudioWorkletNode(this._ctx, "pcm-capture-processor", {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+    });
+    this._node.port.onmessage = (e) => this._onWorkletMessage(e.data);
+    this._source.connect(this._node);
+
+    // silent sink：图必须接到某个终点，否则部分浏览器会跳过 process()。
+    // 但绝不能接 destination —— 那会造成麦克风→扬声器反馈。
+    this._sink = this._ctx.createGain();
+    this._sink.gain.value = 0;
+    this._node.connect(this._sink);
+    this._sink.connect(this._ctx.destination);
+
+    this._paused = false;
+    this._emitState("running");
+  }
+
+  _onWorkletMessage(msg) {
+    if (!msg) return;
+    if (msg.type === "init" || msg.type === "diag") {
+      if (this.onDiag) this.onDiag(msg);
+      return;
+    }
+    if (msg.type !== "pcm") return;
+    if (this._paused) return; // 半双工门控
+    // stop() 之后可能还有 in-flight 的 postMessage 到达
+    if (!this._resampler || !this._aggregator) return;
+
+    const resampled = this._resampler.push(msg.pcm);
+    const block = this._aggregator.push(resampled);
+    if (!block) return;
+    const pcm16 = floatToPCM16(block);
+    if (this.onChunk) this.onChunk(pcm16);
+  }
+
+  /** 半双工门控：true 时丢弃工作线程送来的音频，并清掉残余缓冲。 */
+  setPaused(paused) {
+    if (this._paused === paused) return;
+    this._paused = paused;
+    if (paused && this._resampler) {
+      this._resampler.flush();
+      this._aggregator.flush();
+    }
+    this._emitState(paused ? "paused" : "running");
+  }
+
+  get isPaused() {
+    return this._paused;
+  }
+
+  _emitState(state) {
+    if (this.onStateChange) this.onStateChange(state);
+  }
+
+  async stop() {
+    if (this._node) {
+      this._node.port.onmessage = null;
+      this._node.disconnect();
+      this._node = null;
+    }
+    if (this._source) {
+      this._source.disconnect();
+      this._source = null;
+    }
+    if (this._sink) {
+      this._sink.disconnect();
+      this._sink = null;
+    }
+    if (this._stream) {
+      this._stream.getTracks().forEach((t) => t.stop());
+      this._stream = null;
+    }
+    if (this._ctx) {
+      await this._ctx.close().catch(() => {});
+      this._ctx = null;
+    }
+    this._resampler = null;
+    this._aggregator = null;
+    this._emitState("stopped");
+  }
+}
