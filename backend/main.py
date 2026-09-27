@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -59,6 +59,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def revalidate_frontend_assets(request: Request, call_next):
+    """前端静态资源一律回源校验,避免浏览器拿旧 JS/CSS。
+
+    `FileResponse` / `StaticFiles` 只发 `etag` 和 `last-modified`,**没有
+    `Cache-Control`**。缺这个头时浏览器按启发式新鲜度(约 `last-modified`
+    至今的 10%)直接复用旧副本,那段时间内**连请求都不发** —— 现象就是
+    「改了 JS,Ctrl+R 刷新,界面还是旧的」,而本项目的约定恰恰是「无构建
+    步骤,改完刷新即可」。
+
+    用 `no-cache`(可缓存但每次必须先校验)而不是 `no-store`:内容没变时
+    仍是廉价的 304。真正的离线缓存由 `service-worker.js` 负责,它已经是
+    网络优先,不受这里影响。
+    """
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 # ============ REST API ============

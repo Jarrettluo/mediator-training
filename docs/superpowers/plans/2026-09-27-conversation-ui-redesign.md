@@ -3555,6 +3555,18 @@ git commit -m "chore: 删除验证探针，更新 QA 手册与项目文档"
    （harness 没打桩 `AudioContext`）就伪装成了 JSON 解析失败，很容易误导排查。
    本次未改（超出 Task 13 范围），但值得单独修：应把 handler 异常与
    `JSON.parse` 异常分开报告。
+9. **静态资源没有 `Cache-Control`，导致「刷新后界面还是旧的」。** 人工验证
+   Task 14 结果时发现：浏览器拿到了新 `session.html`，却仍在用旧的
+   `js/pages/training.js` + `css/training.css`。根因是 `FileResponse` /
+   `StaticFiles` 只发 `etag` + `last-modified`，**没有 `Cache-Control`**；
+   缺这个头时浏览器按启发式新鲜度（约 `last-modified` 至今的 10%）直接复用
+   旧副本，那段时间内连请求都不发（服务器访问日志里确实没有对应 GET）。
+   导航请求（主文档）会被强制回源，子资源不会 —— 所以表现成"新壳配旧皮"，
+   极易误判成 Service Worker 缓存问题（实际 SW 是网络优先，不是它）。
+   已在 `main.py` 加 `@app.middleware("http")` 对非 `/api/` 路径统一发
+   `Cache-Control: no-cache`（可缓存但必须先校验，未变时仍是 304）。
+   这同时修好了 CLAUDE.md 里"无构建步骤，改完刷新即可"这一约定 —— 缺这个头
+   时该约定本来是不成立的。
 
 **类型一致性**
 
