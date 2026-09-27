@@ -90,8 +90,8 @@ body {
    通过 body 上挂 .training-active 类切换(由 training.js 加),
    其他页面(body 没有该类)继续走普通的页面滚动。 */
 body.training-active {
-  height: 100dvh;
-  height: 100vh;
+  height: 100vh;   /* 旧浏览器回退 */
+  height: 100dvh;  /* 现代浏览器用动态视口，避免手机地址栏/工具栏把底部挤出屏 */
   overflow: hidden;
 }
 body.training-active #app {

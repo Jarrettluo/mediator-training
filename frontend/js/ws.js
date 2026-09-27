@@ -17,9 +17,13 @@ export class TrainingWS {
     };
     this.reconnectAttempts = 0;
     this.maxReconnect = 3;
+    // 终态标记：手动 close() 或收到「session not found」后置真，onclose 不再重连。
+    // 否则已结束/过期的会话页会无限重连刷日志（onopen 每次都清空计数，退避上限形同虚设）。
+    this._closed = false;
   }
 
   connect() {
+    if (this._closed) return; // 终态：不再发起新连接
     // [server-dev 补丁] 子路径部署兼容:WS 前缀同样从页面路径推导(根部署得到空串)
     const base = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
     const url = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${base}/ws/${this.sessionId}`;
@@ -39,10 +43,15 @@ export class TrainingWS {
         console.error("WS parse error:", err, "raw:", e.data);
         return;
       }
+      // 会话已不存在（结束 / 服务器重启丢会话）：终态，不再重连
+      if (msg.type === "error" && msg.message === "session not found") {
+        this._closed = true;
+      }
       this._dispatch(msg);
     };
     this.ws.onerror = (e) => console.error("WS error:", e);
     this.ws.onclose = () => {
+      if (this._closed) return; // 终态不重连
       console.log("WS closed");
       this._attemptReconnect();
     };
@@ -87,6 +96,7 @@ export class TrainingWS {
   }
 
   close() {
+    this._closed = true; // 主动关闭后不自动重连
     if (this.ws) this.ws.close();
   }
 }

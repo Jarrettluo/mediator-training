@@ -224,6 +224,7 @@ function bindWSHandlers() {
   });
 
   ws.on("session_ended", () => {
+    ws.close(); // 已结束：停掉 WS，避免导航完成前再触发重连刷日志
     window.location.href = "./index.html";
   });
 

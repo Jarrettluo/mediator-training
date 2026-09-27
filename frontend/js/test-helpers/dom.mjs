@@ -64,6 +64,15 @@ export class FakeElement {
     return child;
   }
 
+  // ref 为 null 时按 DOM 语义 append 到末尾。
+  insertBefore(child, ref) {
+    const i = ref ? this.children.indexOf(ref) : -1;
+    if (i >= 0) this.children.splice(i, 0, child);
+    else this.children.push(child);
+    child.parentElement = this;
+    return child;
+  }
+
   removeChild(child) {
     const i = this.children.indexOf(child);
     if (i >= 0) this.children.splice(i, 1);

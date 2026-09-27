@@ -39,16 +39,31 @@ test("a mediator message for another pocket does not leak into the current view"
   assert.equal(bubblesOf(b.element, "mediator").length, 0);
 });
 
-test("a mediator message arriving mid-stream does not hijack the NPC's streaming row", () => {
+test("a mediator message arriving mid-stream goes BEFORE the NPC's streaming row", () => {
+  // 回归用例：调解员先说、NPC 后回，但 ASR 整段落定晚于 NPC 开吐，
+  // 曾经把调解员 append 到 NPC 之后，看起来像"NPC 抢翻了话"。
   const b = new ChatBubbles();
   b.setRole("consumer");
-  b.appendDelta("consumer", "我还有");
-  b.addMessage("consumer", "mediator", "您先说完", 1);
+  b.appendDelta("consumer", "我还要退款");                 // NPC 先开始流式
+  b.addMessage("consumer", "mediator", "您先说完", 1);     // 调解员的整段转写这才到
 
   const bubbles = b.element.querySelectorAll(".bubble");
-  assert.equal(bubbles[0].textContent, "我还有");          // NPC 的流式行原样保留
-  assert.equal(bubbles[1].textContent, "您先说完");        // 调解员另起一行
-  assert.equal(bubbles[1].classList.contains("bubble--mediator"), true);
+  assert.equal(bubbles.length, 2);                          // 仍是两行，没顶掉 NPC 的流式行
+  assert.equal(bubbles[0].textContent, "您先说完");         // 调解员在前
+  assert.equal(bubbles[0].classList.contains("bubble--mediator"), true);
+  assert.equal(bubbles[1].textContent, "我还要退款");       // NPC 流式行保留在后
+});
+
+test("a mediator message arriving during a placeholder inserts before it", () => {
+  const b = new ChatBubbles();
+  b.setRole("consumer");
+  b.addPlaceholder("consumer");
+  b.addMessage("consumer", "mediator", "请说", 1);
+
+  const bubbles = b.element.querySelectorAll(".bubble");
+  assert.equal(bubbles[0].textContent, "请说");
+  assert.equal(bubbles[0].classList.contains("bubble--mediator"), true);
+  assert.equal(bubbles[1].textContent, "正在说话…");
 });
 
 test("setRole re-renders the stored messages of the new pocket", () => {

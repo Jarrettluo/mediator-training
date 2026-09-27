@@ -124,3 +124,31 @@ test("send() 在连接就绪时原样发出 JSON", () => {
   assert.equal(socket.sent.length, 1);
   assert.deepEqual(JSON.parse(socket.sent[0]), { type: "activate_npc", npc: "operator" });
 });
+
+test("收到 session not found 后 onclose 不再重连", () => {
+  const { ws, socket } = connected();
+  push(socket, { type: "error", message: "session not found" });
+  socket.onclose();
+  // 没重连的标志：模块里 lastSocket 仍是同一只假 socket
+  assert.equal(lastSocket, socket);
+});
+
+test("手动 close() 后 onclose 不再重连", () => {
+  const { ws, socket } = connected();
+  ws.close();
+  socket.onclose();
+  assert.equal(lastSocket, socket);
+});
+
+test("普通 onclose 仍会按退避重连（终态除外）", () => {
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (fn) => { fn(); return 0; }; // 立即触发，省去 1s 退避等待
+  try {
+    const { socket } = connected();
+    const before = lastSocket;
+    socket.onclose();
+    assert.notEqual(before, lastSocket); // 生成了新 socket = 发生重连
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+});

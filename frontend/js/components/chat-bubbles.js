@@ -109,7 +109,16 @@ export class ChatBubbles {
 
     this._store[pocket].push({ role: spk, text, round });
     if (pocket === this._role) {
-      this._list().appendChild(this._buildBubble(spk, text, round));
+      const bubble = this._buildBubble(spk, text, round);
+      const pending = this._pending[pocket];
+      // 调解员先说、NPC 后回，但调解员的整段转写往往比 NPC 的流式/占位行**更晚**到达
+      // （ASR 落定晚于模型开始吐字）。此时不能 append 到末尾，要把调解员插到 NPC 那行
+      // 之前，否则屏幕上会呈现"NPC 在调解员之前发言"。
+      if (spk === "mediator" && pending) {
+        this._list().insertBefore(bubble, pending);
+      } else {
+        this._list().appendChild(bubble);
+      }
       this._syncEmpty();
       this._scrollToBottom();
     }
