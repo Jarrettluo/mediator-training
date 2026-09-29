@@ -60,14 +60,14 @@ def test_health_endpoint():
     assert r.json() == {"status": "ok"}
 
 
-def test_list_cases():
+def test_list_cases(authed_client):
     """/api/cases 应返回案例列表"""
     with patch.object(cl_module.CaseLoader, "list_all", return_value=[
         MagicMock(case_id="c1", title="测试1", summary="x", difficulty="beginner",
                   difficulty_label="初级", estimated_minutes=10, tags=[], rounds=[],
                   npcs={})
     ]):
-        client = TestClient(app)
+        client = authed_client
         r = client.get("/api/cases")
         assert r.status_code == 200
         data = r.json()
@@ -75,10 +75,10 @@ def test_list_cases():
         assert data[0]["case_id"] == "c1"
 
 
-def test_create_session(sample_case_config):
+def test_create_session(sample_case_config, authed_client):
     """POST /api/sessions 应创建 session"""
     with patch.object(cl_module.CaseLoader, "load", return_value=sample_case_config):
-        client = TestClient(app)
+        client = authed_client
         r = client.post("/api/sessions", json={"case_id": "case_test"})
         assert r.status_code == 200
         data = r.json()

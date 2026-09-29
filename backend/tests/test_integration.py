@@ -60,10 +60,10 @@ def mock_session_manager(sample_case_config, mock_settings, tmp_path, monkeypatc
     main_module.session_manager = _sm.session_manager
 
 
-def test_full_flow_create_session(sample_case_config):
+def test_full_flow_create_session(sample_case_config, authed_client):
     """完整流程:健康检查 → 创建 session → 历史查询"""
     with patch.object(cl_module.CaseLoader, "load", return_value=sample_case_config):
-        client = TestClient(app)
+        client = authed_client
 
         # 1. 健康检查
         r = client.get("/api/health")
@@ -82,16 +82,17 @@ def test_full_flow_create_session(sample_case_config):
         assert isinstance(r.json(), list)
 
 
-def test_websocket_session_started(sample_case_config):
+def test_websocket_session_started(sample_case_config, authed_client, auth_token):
     """WebSocket 握手应立即收到 session_started"""
     with patch.object(cl_module.CaseLoader, "load", return_value=sample_case_config):
-        client = TestClient(app)
+        client = authed_client
 
         # 创建 session
         r = client.post("/api/sessions", json={"case_id": "case_test"})
         session_id = r.json()["session_id"]
 
-        with client.websocket_connect(f"/ws/{session_id}") as ws:
+        cookie_name, token = auth_token
+        with client.websocket_connect(f"/ws/{session_id}", cookies={cookie_name: token}) as ws:
             msg = ws.receive_json()
             assert msg["type"] == "session_started"
             assert msg["session_id"] == session_id
@@ -102,10 +103,11 @@ def test_websocket_session_started(sample_case_config):
             assert "operator" in npc_ids
 
 
-def test_websocket_rejects_unknown_session():
+def test_websocket_rejects_unknown_session(auth_token):
     """未知 session_id 应立即被拒绝"""
     client = TestClient(app)
-    with client.websocket_connect("/ws/sess_nonexistent_xyz") as ws:
+    cookie_name, token = auth_token
+    with client.websocket_connect("/ws/sess_nonexistent_xyz", cookies={cookie_name: token}) as ws:
         msg = ws.receive_json()
         assert msg["type"] == "error"
         assert "not found" in msg["message"].lower()

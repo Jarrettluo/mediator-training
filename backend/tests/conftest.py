@@ -31,3 +31,22 @@ def mock_settings(monkeypatch, tmp_path):
     monkeypatch.setenv("SQLITE_PATH", str(tmp_path / "test.db"))
     monkeypatch.setenv("LOG_LEVEL", "WARNING")
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
+
+
+@pytest.fixture
+def auth_token():
+    """一个用测试 secret 签出的有效登录 token，返回 (cookie_name, token)。"""
+    from backend.auth import create_session_token, COOKIE_NAME
+    from backend.config import settings
+    return COOKIE_NAME, create_session_token(settings.session_secret, settings.admin_username)
+
+
+@pytest.fixture
+def authed_client(auth_token):
+    """已带 mt_session cookie 的 TestClient，直接能通过 require_auth。"""
+    from fastapi.testclient import TestClient
+    from backend.main import app
+    cookie_name, token = auth_token
+    client = TestClient(app)
+    client.cookies.set(cookie_name, token)
+    return client
