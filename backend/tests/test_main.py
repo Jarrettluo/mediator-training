@@ -60,6 +60,14 @@ def test_health_endpoint():
     assert r.json() == {"status": "ok"}
 
 
+def test_login_page_served_publicly():
+    """/login.html 应公开可直接访问（登录门在前端 + API 层，静态页不挂 require_auth）"""
+    client = TestClient(app)
+    r = client.get("/login.html")
+    assert r.status_code == 200
+    assert "fa-scale-balanced" in r.text
+
+
 def test_list_cases(authed_client):
     """/api/cases 应返回案例列表"""
     with patch.object(cl_module.CaseLoader, "list_all", return_value=[

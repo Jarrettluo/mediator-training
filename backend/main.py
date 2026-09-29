@@ -469,3 +469,7 @@ if FRONTEND_DIR.is_dir():
     @app.get("/settings.html")
     async def settings_page():
         return FileResponse(FRONTEND_DIR / "settings.html")
+
+    @app.get("/login.html")
+    async def login_page():
+        return FileResponse(FRONTEND_DIR / "login.html")

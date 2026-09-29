@@ -115,7 +115,9 @@ def test_login_rate_limited(admin_creds):
 
 
 def test_ws_rejects_unauthenticated():
+    from starlette.testclient import WebSocketDisconnect
     client = TestClient(app)
-    with pytest.raises(Exception):
+    with pytest.raises(WebSocketDisconnect) as exc_info:
         with client.websocket_connect("/ws/sess_nope") as ws:
             ws.receive_json()
+    assert exc_info.value.code == 4401
