@@ -7,10 +7,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from backend.config import settings
@@ -20,6 +20,14 @@ from backend.audio_router import AudioRouter
 from backend.transcript_log import TranscriptLog, TranscriptEntry
 from backend.db import init_db, create_session_row
 from backend.history_store import list_all as list_history, get as get_history
+from backend.auth import (
+    COOKIE_NAME,
+    authenticate_admin,
+    create_session_token,
+    verify_session_token,
+    is_login_allowed,
+    require_auth,
+)
 
 logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger(__name__)
@@ -82,12 +90,47 @@ async def revalidate_frontend_assets(request: Request, call_next):
 
 # ============ REST API ============
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/auth/login")
+async def login(req: LoginRequest, request: Request):
+    ip = request.client.host if request.client else "unknown"
+    if not is_login_allowed(ip):
+        raise HTTPException(429, "尝试过于频繁，请稍后再试")
+    if not authenticate_admin(req.username, req.password):
+        raise HTTPException(401, "用户名或密码错误")
+    token = create_session_token(settings.session_secret, settings.admin_username)
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(
+        COOKIE_NAME, token,
+        httponly=True, samesite="lax", secure=settings.secure_cookies,
+        max_age=7 * 24 * 3600, path="/",
+    )
+    return resp
+
+
+@app.post("/api/auth/logout")
+async def logout():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(COOKIE_NAME, path="/")
+    return resp
+
+
+@app.get("/api/auth/me")
+async def auth_me(request: Request):
+    username = verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME))
+    return {"authenticated": username is not None}
+
+
 @app.get("/api/health")
 async def health():
     return {"status": "ok"}
 
 
-@app.get("/api/cases")
+@app.get("/api/cases", dependencies=[Depends(require_auth)])
 async def list_cases():
     """列出所有可用剧本"""
     loader = CaseLoader()
@@ -107,7 +150,7 @@ async def list_cases():
     ]
 
 
-@app.get("/api/cases/{case_id}")
+@app.get("/api/cases/{case_id}", dependencies=[Depends(require_auth)])
 async def get_case(case_id: str):
     """获取案例详情"""
     loader = CaseLoader()
@@ -141,7 +184,7 @@ class CreateSessionReq(BaseModel):
     case_id: str
 
 
-@app.post("/api/sessions")
+@app.post("/api/sessions", dependencies=[Depends(require_auth)])
 async def create_session(req: CreateSessionReq):
     """创建训练会话"""
     loader = CaseLoader()
@@ -159,13 +202,13 @@ async def create_session(req: CreateSessionReq):
     return {"session_id": session_id}
 
 
-@app.get("/api/history")
+@app.get("/api/history", dependencies=[Depends(require_auth)])
 async def api_list_history(limit: int = 50):
     """列出训练历史"""
     return list_history(limit)
 
 
-@app.get("/api/history/{session_id}")
+@app.get("/api/history/{session_id}", dependencies=[Depends(require_auth)])
 async def api_get_history(session_id: str):
     """获取单条历史详情"""
     detail = get_history(session_id)
@@ -276,6 +319,10 @@ class ActiveSession:
 
 @app.websocket("/ws/{session_id}")
 async def ws_endpoint(ws: WebSocket, session_id: str):
+    token = ws.cookies.get(COOKIE_NAME)
+    if not verify_session_token(settings.session_secret, token):
+        await ws.close(code=4401)
+        return
     await ws.accept()
     session = session_manager.get(session_id)
     if not session:
