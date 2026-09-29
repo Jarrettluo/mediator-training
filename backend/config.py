@@ -23,6 +23,12 @@ class Settings(BaseSettings):
         "https://127.0.0.1:8443"
     )
 
+    # 登录鉴权
+    session_secret: str                      # 签名会话 Cookie 的 HMAC 密钥（必填，生产用随机长串）
+    admin_username: str = "admin"            # 管理员用户名
+    admin_password_hash: str                 # 管理员密码的 PBKDF2 散列（必填）
+    secure_cookies: bool = False             # HTTPS 部署时置 True，让 Cookie 带 Secure 标记
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

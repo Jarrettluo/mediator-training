@@ -13,6 +13,8 @@ os.environ.setdefault("DASHSCOPE_API_KEY", "sk-test-mock-key")
 os.environ.setdefault("ALI_WS_URL", "wss://test.example.com/api-ws/v1/realtime?model=test-model")
 os.environ.setdefault("LOG_LEVEL", "WARNING")
 os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173")
+os.environ.setdefault("SESSION_SECRET", "test-secret-key")
+os.environ.setdefault("ADMIN_PASSWORD_HASH", "pbkdf2_sha256$120000$aW50ZWdyYXRpb24tc2FsdA$7b62432fc29f31a6ab0b23cb4d78b4d5ba8081a2ce61907f273e7b1b8b281371")
 
 
 @pytest.fixture
