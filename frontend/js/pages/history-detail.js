@@ -1,4 +1,5 @@
 import { getHistory } from "../api.js";
+import { ensureAuthed } from "../auth-guard.js";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -27,6 +28,8 @@ function renderHeader() {
 }
 
 async function init() {
+  const ok = await ensureAuthed();
+  if (!ok) return;
   if (!sessionId) {
     $app.innerHTML = `${renderHeader()}<div class="loading">缺少 session_id</div>`;
     return;

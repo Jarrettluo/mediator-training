@@ -180,3 +180,13 @@ grep -o "Aliyun event: type=[a-z_.]*" <后端日志> | sort | uniq -c | sort -rn
   `server_vad`，`silence_duration_ms: 800`
 - **`smart_turn` 是另一条路径**（映射为 `{"type":"smart_turn"}`），语义与 `server_vad`
   不同，本用例未验证过
+
+
+## 登录鉴权（手工）
+1. 未登录直接访问 `http://localhost:8000/` → 自动跳 `login.html`。
+2. 空用户名/空密码提交 → toast 提示，不发请求。
+3. 错密码 → 「用户名或密码错误」，页面不跳转。
+4. 正确口令登录 → 跳首页，刷新仍保持登录（Cookie 生效）。
+5. 连续错 5 次 → 「尝试过于频繁」，第 6 次被 429 拦下。
+6. 首页「退出」/设置页「退出登录」→ 清 cookie 跳回 login.html。
+7. 重新登录后开一次训练，确认 WS 正常入会（未登录时 ws 应 4401 拒绝）。

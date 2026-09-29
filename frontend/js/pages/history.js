@@ -1,4 +1,5 @@
 import { listHistory } from "../api.js";
+import { ensureAuthed } from "../auth-guard.js";
 
 const $app = document.getElementById("app");
 
@@ -44,6 +45,8 @@ function durationLabel(start, end) {
 }
 
 async function init() {
+  const ok = await ensureAuthed();
+  if (!ok) return;
   $app.innerHTML = renderShell();
   try {
     const items = await listHistory();

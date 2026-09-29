@@ -6,6 +6,7 @@ import { RoleSwitcher } from "../components/role-switcher.js";
 import { ChatBubbles } from "../components/chat-bubbles.js";
 import { MicStatusBar } from "../components/mic-status-bar.js";
 import { ExitModal } from "../components/exit-modal.js";
+import { ensureAuthed } from "../auth-guard.js";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -353,7 +354,9 @@ function bindExitButton() {
   document.getElementById("exit-btn").addEventListener("click", () => exitModal.open());
 }
 
-function init() {
+async function init() {
+  const ok = await ensureAuthed();
+  if (!ok) return;
   initComponents();
   bindWSHandlers();
   bindExitButton();

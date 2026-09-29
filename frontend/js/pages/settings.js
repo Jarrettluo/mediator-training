@@ -1,4 +1,7 @@
 // 设置页 - API 状态、缓存清理、版本信息
+import { logout } from "../api.js";
+import { ensureAuthed } from "../auth-guard.js";
+
 const $app = document.getElementById("app");
 
 function renderShell() {
@@ -37,6 +40,13 @@ function renderShell() {
         <div class="settings__item">
           <span class="settings__label">实时语音</span>
           <span class="settings__value">阿里云 Qwen-Audio</span>
+        </div>
+      </section>
+      <section class="settings__group">
+        <h3>账号</h3>
+        <div class="settings__item">
+          <span class="settings__label">当前登录</span>
+          <button class="settings__btn settings__btn--danger" id="logout-btn" type="button">退出登录</button>
         </div>
       </section>
     </main>
@@ -79,10 +89,16 @@ async function clearCache() {
 }
 
 async function init() {
+  const ok = await ensureAuthed();
+  if (!ok) return;
   $app.innerHTML = renderShell();
   await checkHealth();
   checkApiKey();
   document.getElementById("clear-cache").addEventListener("click", clearCache);
+  document.getElementById("logout-btn").addEventListener("click", async () => {
+    await logout();
+    window.location.href = "./login.html";
+  });
 }
 
 init();

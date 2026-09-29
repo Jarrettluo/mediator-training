@@ -1,5 +1,6 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js";
+import { listCases, createSession, logout } from "../api.js";
+import { ensureAuthed } from "../auth-guard.js";
 
 const $app = document.getElementById("app");
 
@@ -14,6 +15,7 @@ function renderShell() {
         </div>
       </div>
       <div class="top-bar__actions">
+        <button class="top-bar__btn" id="logout-btn" aria-label="退出登录" type="button"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i><span>退出</span></button>
         <a class="top-bar__btn" href="./history.html" aria-label="训练历史"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>历史</span></a>
         <a class="top-bar__btn" href="./settings.html" aria-label="系统设置"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>设置</span></a>
       </div>
@@ -64,7 +66,13 @@ function escapeHtml(s) {
 }
 
 async function init() {
+  const ok = await ensureAuthed();
+  if (!ok) return;
   $app.innerHTML = renderShell();
+  document.getElementById("logout-btn").addEventListener("click", async () => {
+    await logout();
+    window.location.href = "./login.html";
+  });
   try {
     const cases = await listCases();
     const $list = document.getElementById("case-list");
