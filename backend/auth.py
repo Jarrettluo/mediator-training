@@ -1,0 +1,128 @@
+"""登录鉴权：单管理员凭据 + HMAC 签名 HttpOnly Cookie 会话。
+
+零第三方依赖（stdlib hmac/hashlib/secrets/base64）。
+- 密码：PBKDF2-SHA256 加盐，自描述字符串格式，比较走常数时间。
+- 会话：Cookie = base64(payload).hmac，payload 含 {username, exp}，验签 + 验过期。
+"""
+import base64
+import hashlib
+import hmac
+import secrets
+import time
+from typing import Optional
+
+from fastapi import HTTPException, Request
+
+from backend.config import settings
+
+COOKIE_NAME = "mt_session"
+SESSION_TTL_SECONDS = 7 * 24 * 3600  # 7 天
+PBKDF2_ITERATIONS = 120_000
+
+
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _unb64(s: str) -> bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+# ---------- 密码 ----------
+
+def hash_password(
+    plaintext: str,
+    *,
+    iterations: int = PBKDF2_ITERATIONS,
+    salt: Optional[bytes] = None,
+) -> str:
+    salt = salt or secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", plaintext.encode("utf-8"), salt, iterations)
+    return f"pbkdf2_sha256${iterations}${_b64(salt)}${dk.hex()}"
+
+
+def verify_password(plaintext: str, stored: str) -> bool:
+    try:
+        algo, iters_s, salt_b64, hash_hex = stored.split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        iterations = int(iters_s)
+        salt = _unb64(salt_b64)
+        expected = bytes.fromhex(hash_hex)
+    except (ValueError, TypeError):
+        return False
+    dk = hashlib.pbkdf2_hmac("sha256", plaintext.encode("utf-8"), salt, iterations)
+    return hmac.compare_digest(dk, expected)
+
+
+def authenticate_admin(username: str, password: str) -> bool:
+    """校验管理员凭据。用户名与密码都走常数时间比较，失败不区分是哪项错。"""
+    username_ok = hmac.compare_digest(username, settings.admin_username)
+    password_ok = verify_password(password, settings.admin_password_hash)
+    return username_ok and password_ok
+
+
+# ---------- 会话令牌 ----------
+
+def _sign(secret: bytes, payload_b64: str) -> str:
+    return hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
+
+
+def create_session_token(secret: str, username: str, ttl: int = SESSION_TTL_SECONDS) -> str:
+    payload = f"{username}.{int(time.time()) + ttl}"
+    payload_b64 = _b64(payload.encode("utf-8"))
+    return f"{payload_b64}.{_sign(secret.encode('utf-8'), payload_b64)}"
+
+
+def verify_session_token(secret: str, token: Optional[str]) -> Optional[str]:
+    if not token:
+        return None
+    try:
+        payload_b64, sig = token.split(".", 1)
+    except ValueError:
+        return None
+    if not hmac.compare_digest(sig, _sign(secret.encode("utf-8"), payload_b64)):
+        return None
+    try:
+        username, exp_s = _unb64(payload_b64).decode("utf-8").rsplit(".", 1)
+        exp = int(exp_s)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if time.time() > exp:
+        return None
+    return username
+
+
+# ---------- FastAPI 依赖 ----------
+
+def require_auth(request: Request) -> str:
+    username = verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME))
+    if not username:
+        raise HTTPException(status_code=401, detail="未登录")
+    return username
+
+
+# ---------- 登录限流（进程内，按 IP，5 次/分钟） ----------
+
+class _RateLimiter:
+    def __init__(self, max_attempts: int = 5, window_seconds: int = 60):
+        self.max_attempts = max_attempts
+        self.window_seconds = window_seconds
+        self._hits: dict[str, list[float]] = {}
+
+    def allow(self, key: str) -> bool:
+        now = time.time()
+        cutoff = now - self.window_seconds
+        hits = [t for t in self._hits.get(key, []) if t > cutoff]
+        self._hits[key] = hits
+        if len(hits) >= self.max_attempts:
+            return False
+        hits.append(now)
+        return True
+
+
+_login_limiter = _RateLimiter()
+
+
+def is_login_allowed(ip: str) -> bool:
+    return _login_limiter.allow(ip)
