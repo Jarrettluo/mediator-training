@@ -37,3 +37,23 @@ export async function getHistory(sessionId) {
   if (!r.ok) throw new Error(`Failed to get history: ${r.status}`);
   return r.json();
 }
+
+export async function login(username, password) {
+  const r = await fetch(`${API_BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, detail: data.detail || "" };
+}
+
+export async function logout() {
+  await fetch(`${API_BASE}/api/auth/logout`, { method: "POST" }).catch(() => {});
+}
+
+export async function getAuthStatus() {
+  const r = await fetch(`${API_BASE}/api/auth/me`);
+  if (!r.ok) return { authenticated: false };
+  return r.json();
+}
