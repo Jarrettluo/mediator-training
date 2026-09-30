@@ -87,3 +87,23 @@ async def test_end_closes_npc_sessions(sample_case_config, mock_settings):
         # 2 个 NPC 都应被 close
         assert npc_instance.close.await_count == 2
         assert sm.get(session_id) is None
+
+
+@pytest.mark.asyncio
+async def test_create_rolls_back_partial_connections_on_failure(sample_case_config, mock_settings):
+    """第 2 个 NPC 启动失败时,应关闭已启动的第 1 个且不登记半成品会话。"""
+    with patch("backend.session_manager.NpcSession") as MockNpc:
+        good = MagicMock()
+        good.start = AsyncMock()
+        good.close = AsyncMock()
+        bad = MagicMock()
+        bad.start = AsyncMock(side_effect=RuntimeError("boom"))
+        bad.close = AsyncMock()
+        MockNpc.side_effect = [good, bad]
+
+        sm = SessionManager()
+        with pytest.raises(RuntimeError):
+            await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+
+        good.close.assert_awaited_once()  # 已启动的第 1 个 NPC 被回滚关闭
+        assert sm.list_active() == []     # 不登记半成品会话

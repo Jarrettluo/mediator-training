@@ -45,22 +45,32 @@ class SessionManager:
         session_id = f"sess_{uuid.uuid4().hex[:12]}"
         npc_sessions: dict[str, NpcSession] = {}
 
-        for npc_id, persona in case_config.npcs.items():
-            npc = NpcSession(
-                npc_id=npc_id,
-                persona=persona,
-                session_id=session_id,
-                api_key=api_key,
-                ws_url=ws_url,
-            )
-            # 注意:start 回调由 main.py 在收到 WebSocket 消息时设置
-            # 这里先用占位回调, 真正的回调在 ws handler 中替换
-            await npc.start(
-                on_audio_delta=self._noop_audio,
-                on_transcript=self._noop_transcript,
-                on_response_done=self._noop_done,
-            )
-            npc_sessions[npc_id] = npc
+        try:
+            for npc_id, persona in case_config.npcs.items():
+                npc = NpcSession(
+                    npc_id=npc_id,
+                    persona=persona,
+                    session_id=session_id,
+                    api_key=api_key,
+                    ws_url=ws_url,
+                )
+                # 注意:start 回调由 main.py 在收到 WebSocket 消息时设置
+                # 这里先用占位回调, 真正的回调在 ws handler 中替换
+                await npc.start(
+                    on_audio_delta=self._noop_audio,
+                    on_transcript=self._noop_transcript,
+                    on_response_done=self._noop_done,
+                )
+                npc_sessions[npc_id] = npc
+        except Exception:
+            # 逐个启动途中失败:关闭已启动的 NPC,避免上游 WS 连接泄漏
+            logger.exception(f"Session {session_id} create failed, rolling back started NPCs")
+            for started in npc_sessions.values():
+                try:
+                    await started.close()
+                except Exception:
+                    pass
+            raise
 
         self._sessions[session_id] = Session(
             session_id=session_id,
