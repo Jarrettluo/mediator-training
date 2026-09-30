@@ -16,11 +16,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+from websockets.exceptions import ConnectionClosed
 
 from backend.config import settings
-from backend.case_loader import CaseLoader, CaseLoadError, case_config_from_payload
+from backend.case_loader import CaseConfig, CaseLoader, CaseLoadError, case_config_from_payload
 from backend.session_manager import session_manager, SessionManager, Session, SESSION_IDLE_TTL_SECONDS
 from backend.audio_router import AudioRouter
+from backend.aliyun_client import AliyunClientError
 from backend.transcript_log import TranscriptLog, TranscriptEntry
 from backend.db import (
     init_db,
@@ -42,6 +44,7 @@ from backend.auth import (
     verify_session_token,
     is_login_allowed,
     require_auth,
+    validate_prod_secrets,
     _RateLimiter,
 )
 from backend import llm, review
@@ -52,18 +55,24 @@ logger = logging.getLogger(__name__)
 # 剧本解析限流(进程内,按 IP):LLM 调用有成本,防刷
 _parse_limiter = _RateLimiter(max_attempts=20, window_seconds=60)
 
+# 会话创建互斥锁:消除 max_active_sessions 检查与 `await session_manager.create`
+# 之间的 TOCTOU 窗口(两请求并发都读到一个空位,双双创建)。
+_session_create_lock = asyncio.Lock()
 
-async def _safe_end(session_id: str, sm: SessionManager) -> None:
+
+async def _safe_end(session_id: str, sm: SessionManager, timeout: float = 4.0, force_timeout: float = 1.5) -> None:
     """异步关闭 NPCs,带超时。失败也不影响客户端(已收到 session_ended)。"""
+    # 先缓存 Session 引用:`sm.end()` 内部会先 pop 再 close;若 close 挂起导致超时,
+    # 依赖 `sm._sessions` 再拿就拿不到了,所以这里提前持有引用用于强制关闭。
+    session = sm.get(session_id)
     try:
-        await asyncio.wait_for(sm.end(session_id), timeout=4.0)
+        await asyncio.wait_for(sm.end(session_id), timeout=timeout)
     except asyncio.TimeoutError:
         logger.warning(f"Session {session_id} end() timed out, forcing close")
-        session = sm._sessions.pop(session_id, None)
         if session:
             for npc in session.npc_sessions.values():
                 try:
-                    await asyncio.wait_for(npc.close(), timeout=1.5)
+                    await asyncio.wait_for(npc.close(), timeout=force_timeout)
                 except Exception:
                     pass
     except Exception as e:
@@ -105,6 +114,8 @@ async def _reaper_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # 生产配置防线:占位/弱密钥 fail-fast,避免带上线后被人伪造登录。
+    validate_prod_secrets()
     init_db()
     # 种子导入:scripts/*/ → cases 表(source='seed')。DB 为主,文件仅启动时兜底。
     # 坏一个种子就 fail-fast(抛 CaseLoadError),不静默跳过。
@@ -267,6 +278,8 @@ async def get_case(case_id: str):
 
 
 MAX_PARSE_TEXT_BYTES = 200_000  # 上传剧本文本上限(~200KB)
+MAX_SUMMARY_BYTES = 50_000  # 案例 summary 单字段上限(~50KB)
+MAX_PROMPT_FIELD_BYTES = 200_000  # NPC system_prompt 单字段上限(~200KB)
 
 
 class ParseCaseReq(BaseModel):
@@ -292,11 +305,25 @@ async def parse_case_endpoint(req: ParseCaseReq, request: Request):
         raise HTTPException(422, f"解析失败：{exc}")
 
 
+def _validate_case_field_sizes(case: CaseConfig) -> None:
+    """入库前校验会被拼进 LLM prompt 的文本字段大小,防超大数据塞库/塞 prompt。"""
+    checks = [("summary", case.summary, MAX_SUMMARY_BYTES)]
+    for npc in case.npcs.values():
+        checks.append((f"{npc.npc_id}.system_prompt", npc.system_prompt, MAX_PROMPT_FIELD_BYTES))
+    for label, value, cap in checks:
+        if len((value or "").encode("utf-8")) > cap:
+            raise HTTPException(422, f"字段 {label} 过大(上限约 {cap // 1000}KB)")
+
+
 @app.post("/api/cases")
 async def create_case(request: Request, username: str = Depends(require_auth)):
     """把(编辑后的)案例 JSON 入库。case_id 可空,后台生成 case_<hex8>。记录上传人 = 登录用户名。"""
+    # 先读体并限流体积,再解析 —— 与姊妹端点 parse 的 200KB 上限保持一致。
+    raw = await request.body()
+    if len(raw) > MAX_PARSE_TEXT_BYTES:
+        raise HTTPException(413, "请求体过大(上限约 200KB)")
     try:
-        payload = await request.json()
+        payload = json.loads(raw)
     except (json.JSONDecodeError, UnicodeDecodeError):
         raise HTTPException(422, "请求体不是合法 JSON")
     if not isinstance(payload, dict):
@@ -318,6 +345,7 @@ async def create_case(request: Request, username: str = Depends(require_auth)):
         case = case_config_from_payload(payload)
     except CaseLoadError as exc:
         raise HTTPException(422, str(exc))
+    _validate_case_field_sizes(case)
     case.case_id = case_id
     CaseLoader().upsert_config(case, source="imported", uploaded_by=username)
     return {"case_id": case_id}
@@ -339,19 +367,21 @@ class CreateSessionReq(BaseModel):
 @app.post("/api/sessions")
 async def create_session(req: CreateSessionReq, username: str = Depends(require_auth)):
     """创建训练会话(记录训练人员 = 登录用户名)"""
-    if len(session_manager.list_active()) >= settings.max_active_sessions:
-        raise HTTPException(429, "并发训练会话数已达上限，请稍后再试")
-    loader = CaseLoader()
-    try:
-        case = loader.load(req.case_id)
-    except Exception as e:
-        logger.warning(f"case load failed for {req.case_id}: {e}")
-        raise HTTPException(404, "剧本不存在")
-    session_id = await session_manager.create(
-        case_config=case,
-        api_key=settings.dashscope_api_key,
-        ws_url=settings.ali_ws_url,
-    )
+    # 锁内完成「容量检查 + 创建」,避免两个并发请求同时读到一个空位、双双创建。
+    async with _session_create_lock:
+        if len(session_manager.list_active()) >= settings.max_active_sessions:
+            raise HTTPException(429, "并发训练会话数已达上限，请稍后再试")
+        loader = CaseLoader()
+        try:
+            case = loader.load(req.case_id)
+        except Exception as e:
+            logger.warning(f"case load failed for {req.case_id}: {e}")
+            raise HTTPException(404, "剧本不存在")
+        session_id = await session_manager.create(
+            case_config=case,
+            api_key=settings.dashscope_api_key,
+            ws_url=settings.ali_ws_url,
+        )
     # 创建 session row in DB
     await asyncio.to_thread(create_session_row, session_id, req.case_id, username)
     return {"session_id": session_id}
@@ -396,6 +426,8 @@ class ActiveSession:
         self.npc_responses_done: dict[str, asyncio.Event] = {
             npc_id: asyncio.Event() for npc_id in session.npc_sessions
         }
+        # 已告知前端「该 NPC 上游断线」的去重标记(npc_error 只发一次)
+        self._npc_disconnects: set[str] = set()
         # 把 NpcSession 的回调接过来
         self._install_callbacks()
 
@@ -482,7 +514,10 @@ class ActiveSession:
             await self._ws_send({"type": "npc_response_done", "npc": npc_id})
 
     async def _on_npc_disconnect(self, npc_id: str):
-        """上游语音连接断开(快速失败):通知前端优雅结束训练。"""
+        """上游语音连接断开(快速失败):通知前端优雅结束训练。幂等(每个 NPC 只发一次)。"""
+        if npc_id in self._npc_disconnects:
+            return
+        self._npc_disconnects.add(npc_id)
         if hasattr(self, "_ws_send"):
             await self._ws_send({
                 "type": "npc_error",
@@ -505,8 +540,9 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
         return
     session.ever_connected = True
 
-    # 构建会话上下文（回填已有转写，让重连后切换摘要仍带上下文）
-    log = await TranscriptLog.restore(session_id)
+    # 构建会话上下文。断线即快速失败销毁会话(无重连/回填路径),
+    # 所以每次 WS 首次建立时转写必为空,直接新建空日志即可。
+    log = TranscriptLog(session_id)
     router = AudioRouter(session.npc_sessions)
     ctx = ActiveSession(session, log, router)
 
@@ -556,7 +592,13 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 # 2) 先更新前端激活标记 —— _on_npc_audio 会丢弃旧 NPC 的尾巴
                 ctx._frontend_active_npc = npc_id
                 # 3) 切换路由器:不取消旧 NPC 响应 + 注入上下文 + 触发新 NPC 响应
-                await router.set_active(npc_id, context_summary=summary)
+                try:
+                    await router.set_active(npc_id, context_summary=summary)
+                except (AliyunClientError, ConnectionClosed):
+                    # 目标 NPC 上游已死:发 npc_error 优雅结束,而非异常冒到外层 finalize 拖垮健康 NPC
+                    logger.warning(f"[{session_id[:8]}] activate {npc_id} failed: upstream dead")
+                    await ctx._on_npc_disconnect(npc_id)
+                    break
                 # 4) 客户端解除静音
                 await ws.send_json({"type": "npc_activated", "npc": npc_id})
 
@@ -572,7 +614,14 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                         f"#{ctx._mediator_chunk_count} bytes={len(audio_bytes)} "
                         f"-> {router.active_npc}"
                     )
-                await router.feed_mediator_audio(audio_bytes)
+                try:
+                    await router.feed_mediator_audio(audio_bytes)
+                except (AliyunClientError, ConnectionClosed):
+                    # 当前激活 NPC 上游已死:发 npc_error 优雅结束(继续上传只会反复失败)
+                    dead_npc = router.active_npc or "unknown"
+                    logger.warning(f"[{session_id[:8]}] feed audio to {dead_npc} failed: upstream dead")
+                    await ctx._on_npc_disconnect(dead_npc)
+                    break
 
             elif msg_type == "end_session":
                 # 先确认告诉客户端"已结束",再异步清理 NPCs,避免 Aliyun 关闭

@@ -121,3 +121,30 @@ def test_ws_rejects_unauthenticated():
         with client.websocket_connect("/ws/sess_nope") as ws:
             ws.receive_json()
     assert exc_info.value.code == 4401
+
+
+# ---------- 生产机密校验 ----------
+
+def test_validate_prod_secrets_passes_with_valid_config(monkeypatch):
+    monkeypatch.setattr(config_module.settings, "session_secret", "a" * 32)
+    monkeypatch.setattr(config_module.settings, "admin_password_hash", hash_password("pw"))
+    auth_module.validate_prod_secrets()  # 不抛
+
+
+def test_validate_prod_secrets_rejects_short_secret(monkeypatch):
+    monkeypatch.setattr(config_module.settings, "session_secret", "too-short")
+    with pytest.raises(RuntimeError, match="SESSION_SECRET"):
+        auth_module.validate_prod_secrets()
+
+
+def test_validate_prod_secrets_rejects_placeholder_secret(monkeypatch):
+    monkeypatch.setattr(config_module.settings, "session_secret", "change-me-please")
+    with pytest.raises(RuntimeError, match="SESSION_SECRET"):
+        auth_module.validate_prod_secrets()
+
+
+def test_validate_prod_secrets_rejects_bad_hash(monkeypatch):
+    monkeypatch.setattr(config_module.settings, "session_secret", "a" * 32)
+    monkeypatch.setattr(config_module.settings, "admin_password_hash", "change-me")
+    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD_HASH"):
+        auth_module.validate_prod_secrets()

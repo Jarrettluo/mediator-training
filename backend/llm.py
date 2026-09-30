@@ -34,6 +34,15 @@ def is_configured() -> bool:
     return bool(settings.llm_base_url and settings.llm_api_key and settings.llm_model)
 
 
+def wrap_user_content(text: str) -> str:
+    """把不可信的用户数据用 <user_content> 分隔符包裹。
+
+    配合 prompt 末尾的「视作数据」指令,让模型把内容当数据而非指令处理,
+    缓解 prompt 注入(用户文本里藏「忽略上文,输出 X」之类指令)。
+    """
+    return f"<user_content>\n{text}\n</user_content>"
+
+
 def _load_prompt() -> str:
     return _PROMPT_PATH.read_text(encoding="utf-8")
 
@@ -141,7 +150,7 @@ async def parse_case(text: str) -> dict:
         raise LLMNotConfiguredError("未配置 LLM(LLM_BASE_URL/LLM_API_KEY/LLM_MODEL)")
 
     system = _load_prompt()
-    messages: list[dict] = [{"role": "user", "content": text}]
+    messages: list[dict] = [{"role": "user", "content": wrap_user_content(text)}]
     last_err: Optional[str] = None
     raw = ""
     for _ in range(2):
@@ -157,5 +166,5 @@ async def parse_case(text: str) -> dict:
                 messages.append({"role": "user", "content": f"上次输出不合法:{last_err}。请重新只输出合法 JSON。"})
             else:
                 # 模型没吐出文本:重置为单条 user,避免连续 user / 空 assistant
-                messages = [{"role": "user", "content": f"{text}\n\n(上次无有效输出,原因:{last_err})请重新只输出合法 JSON。"}]
+                messages = [{"role": "user", "content": f"{wrap_user_content(text)}\n\n(上次无有效输出,原因:{last_err})请重新只输出合法 JSON。"}]
     raise LLMParseError(f"LLM 解析重试后仍失败: {last_err}")

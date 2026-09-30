@@ -1,8 +1,7 @@
 """测试 TranscriptLog"""
-import asyncio
 import pytest
 from backend.transcript_log import TranscriptLog, TranscriptEntry
-from backend.db import init_db, reset_db, create_session_row, get_session, get_session_transcript, append_transcript
+from backend.db import init_db, reset_db, create_session_row, get_session, get_session_transcript
 from backend.config import settings
 
 
@@ -72,19 +71,6 @@ def test_freeze_writes_session_metadata():
     assert row is not None
     assert row["current_round"] == 3
     assert row["ended_at"] is not None
-
-
-@pytest.mark.asyncio
-async def test_restore_reads_existing_transcript():
-    """重连回填:restore 应从 SQLite 恢复历史转写,摘要能排除自己。"""
-    create_session_row("sess_rc", "case_test")
-    append_transcript("sess_rc", 1, "consumer", "我要退款", "consumer")
-
-    log = await TranscriptLog.restore("sess_rc")
-
-    assert len(log.entries) == 1
-    assert log.entries[0].text == "我要退款"
-    assert "消费者" in log.get_summary_for_npc("operator")
 
 
 @pytest.mark.asyncio

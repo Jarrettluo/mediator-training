@@ -138,3 +138,40 @@ _login_limiter = _RateLimiter()
 
 def is_login_allowed(ip: str) -> bool:
     return _login_limiter.allow(ip)
+
+
+# ---------- 生产机密校验 ----------
+
+def _is_valid_password_hash(stored: str) -> bool:
+    """校验 admin_password_hash 是否是可解析的 PBKDF2-SHA256 自描述串。
+
+    只验结构(pbkdf2_sha256$<int iters>$<base64 salt>$<32 字节 hex>),不验具体密码。
+    """
+    try:
+        algo, iters_s, salt_b64, hash_hex = stored.split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        iterations = int(iters_s)
+        salt = _unb64(salt_b64)
+        expected = bytes.fromhex(hash_hex)
+    except (ValueError, TypeError):
+        return False
+    return iterations >= 1 and len(salt) >= 8 and len(expected) == 32
+
+
+def validate_prod_secrets() -> None:
+    """启动前校验机密配置,拒绝占位/弱值,防攻击者用默认密钥伪造登录。
+
+    失败即抛 RuntimeError(fail-fast),让部署者修 .env 而不是带着占位密钥上线。
+    """
+    secret = (settings.session_secret or "").strip()
+    if not secret or len(secret) < 16 or secret.lower().startswith("change-me"):
+        raise RuntimeError(
+            "SESSION_SECRET 缺失、短于 16 字符、或仍是占位值。"
+            "请生成强随机密钥(如 `openssl rand -hex 32`)写入 .env。"
+        )
+    if not _is_valid_password_hash(settings.admin_password_hash):
+        raise RuntimeError(
+            "ADMIN_PASSWORD_HASH 不是合法的 PBKDF2-SHA256 散列。"
+            "请用 scripts/gen_password_hash.py 生成。"
+        )

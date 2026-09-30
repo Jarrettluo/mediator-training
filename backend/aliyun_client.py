@@ -154,6 +154,8 @@ class AliyunClient:
 
         用于切换 NPC 时把对方发言同步过来。
         """
+        if self._dead:
+            raise AliyunClientError("upstream WebSocket is dead")
         if not self.ws:
             raise AliyunClientError("WebSocket not connected")
         # 1. 注入为 user 消息(模型会把这条当作"我听到的"理解)

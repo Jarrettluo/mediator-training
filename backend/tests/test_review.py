@@ -1,6 +1,8 @@
 """测试 AI 评审模块(review.py)。LLM 调用打桩,不真实联网。"""
+import asyncio
 import json
 
+import httpx
 import pytest
 from unittest.mock import AsyncMock, patch
 
@@ -172,3 +174,42 @@ async def test_run_review_idempotent_when_done(isolated_db):
             patch.object(review, "score_session", new=AsyncMock()) as m:
         await review.run_review("sess_e")
     m.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_run_review_writes_failed_on_transport_error(isolated_db):
+    """LLM transport 错误(httpx)应落 failed,而非停 pending 永久「评分中」。"""
+    _seed_session("sess_t", with_mediator=True)
+    with patch.object(review.llm, "is_configured", return_value=True), \
+            patch.object(review.llm, "_chat", new=AsyncMock(side_effect=httpx.ConnectError("boom"))):
+        await review.run_review("sess_t")
+
+    assert db.get_review("sess_t")["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_schedule_review_dedupes_concurrent_calls(isolated_db):
+    """并发触发同一会话的评审,LLM 只被调一次,避免双倍成本。"""
+    review._in_flight.clear()
+    _seed_session("sess_race", with_mediator=True)
+
+    call_count = 0
+    started = asyncio.Event()
+
+    async def slow_chat(system, messages):
+        nonlocal call_count
+        call_count += 1
+        started.set()
+        await asyncio.sleep(0.1)
+        return _valid_review_json()
+
+    with patch.object(review.llm, "is_configured", return_value=True), \
+            patch.object(review.llm, "_chat", new=slow_chat):
+        review.schedule_review("sess_race")
+        review.schedule_review("sess_race")
+        await started.wait()
+        while review._in_flight:  # 等第一次完成并 discard
+            await asyncio.sleep(0.01)
+
+    assert call_count == 1
+    assert db.get_review("sess_race")["status"] == "done"

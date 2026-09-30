@@ -112,6 +112,24 @@ def test_create_case_records_uploaded_by(authed_client, isolated_db):
     assert db.get_case_from_db(case_id)["uploaded_by"] == settings.admin_username
 
 
+def test_create_case_rejects_oversized_body_413(authed_client, isolated_db, monkeypatch):
+    """请求体超过大小上限应返回 413,而非照单解析。"""
+    monkeypatch.setattr(main_module, "MAX_PARSE_TEXT_BYTES", 100)
+    r = authed_client.post("/api/cases", content=b"x" * 200,
+                            headers={"content-type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_create_case_rejects_oversized_system_prompt_422(authed_client, isolated_db, monkeypatch):
+    """拼接进 LLM prompt 的 system_prompt 超限应返回 422。"""
+    monkeypatch.setattr(main_module, "MAX_PROMPT_FIELD_BYTES", 100)
+    payload = _valid_case_payload()
+    payload["npcs"][0]["system_prompt"] = _ladder() + ("x" * 200)  # 含阶梯 + 超长
+    r = authed_client.post("/api/cases", json=payload)
+    assert r.status_code == 422
+    assert "过大" in r.json()["detail"]
+
+
 def test_get_case_returns_metadata_and_npc_demands(authed_client, isolated_db):
     """GET /api/cases/{id} 应返回上传人/来源 + NPC 的初始诉求与硬底线。"""
     payload = _valid_case_payload()

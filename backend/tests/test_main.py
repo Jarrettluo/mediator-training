@@ -227,6 +227,26 @@ async def test_finalize_session_freezes_log_and_ends():
 
 
 @pytest.mark.asyncio
+async def test_safe_end_forces_close_on_timeout():
+    """end() 在 pop 后挂起时,兜底应仍能强制关闭已缓存的 NPC 连接(修复上游 WS 泄漏)。"""
+    npc = MagicMock()
+    npc.close = AsyncMock()
+
+    session = MagicMock(npc_sessions={"consumer": npc})
+    sm = MagicMock()
+    sm.get = MagicMock(return_value=session)
+
+    async def endless(sid):
+        await asyncio.sleep(60)  # 模拟 end() 卡在某个 npc.close(),已先 pop 掉 session
+
+    sm.end = AsyncMock(side_effect=endless)
+
+    await main_module._safe_end("sess_hang", sm, timeout=0.05, force_timeout=0.05)
+
+    npc.close.assert_awaited()  # 兜底强制关闭执行了
+
+
+@pytest.mark.asyncio
 async def test_npc_disconnect_notifies_frontend(active_session_ctx):
     """上游语音断线应给前端下发 npc_error。"""
     ctx, sent = active_session_ctx
@@ -234,3 +254,74 @@ async def test_npc_disconnect_notifies_frontend(active_session_ctx):
     await ctx._on_npc_disconnect("consumer")
 
     assert {"type": "npc_error", "npc": "consumer", "message": "语音服务连接中断"} in sent
+
+
+def test_dead_npc_activate_sends_npc_error_not_finalize(sample_case_config, authed_client, auth_token):
+    """切换到已死 NPC 应发 npc_error 并 break,而非 _finalize_session 把健康 NPC 一并关闭。"""
+    from backend.aliyun_client import AliyunClientError
+
+    session = MagicMock(
+        session_id="sess_dead_001",
+        case_config=sample_case_config,
+        npc_sessions={"consumer": MagicMock(), "operator": MagicMock()},
+    )
+    mock_sm = MagicMock()
+    mock_sm.get = MagicMock(return_value=session)
+    mock_sm.end = AsyncMock()
+    main_module.session_manager = mock_sm
+
+    with patch.object(main_module, "AudioRouter") as MockRouter:
+        mock_router = MagicMock()
+        mock_router.active_npc = None
+        mock_router.set_active = AsyncMock(side_effect=AliyunClientError("upstream WebSocket is dead"))
+        mock_router.feed_mediator_audio = AsyncMock()
+        MockRouter.return_value = mock_router
+
+        cookie_name, token = auth_token
+        with authed_client.websocket_connect(f"/ws/sess_dead_001", cookies={cookie_name: token}) as ws:
+            assert ws.receive_json()["type"] == "session_started"
+            ws.send_json({"type": "activate_npc", "npc": "consumer"})
+            assert ws.receive_json()["type"] == "npc_stop_audio"
+            err = ws.receive_json()
+            assert err["type"] == "npc_error"
+            assert err["npc"] == "consumer"
+            # 此刻仍走 break 而非 finalize 路径
+            mock_sm.end.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_create_session_lock_serializes_capacity_check(sample_case_config, monkeypatch):
+    """并发两个创建请求且上限=1:仅一个成功、另一个 429(消除 TOCTOU)。"""
+    monkeypatch.setattr(main_module.settings, "max_active_sessions", 1)
+
+    created = {"n": 0}
+    sm = MagicMock()
+
+    def list_active():
+        return list(range(created["n"]))
+
+    sm.list_active = MagicMock(side_effect=list_active)
+
+    async def create(**kwargs):
+        await asyncio.sleep(0.05)  # 制造并发窗口:两者可能同时通过容量检查
+        created["n"] += 1
+        return f"sess_{created['n']}"
+
+    sm.create = AsyncMock(side_effect=create)
+    main_module.session_manager = sm
+
+    req = main_module.CreateSessionReq(case_id="case_test")
+
+    async def call():
+        try:
+            await main_module.create_session(req, username="admin")
+            return 200
+        except main_module.HTTPException as e:
+            return e.status_code
+
+    with patch.object(cl_module.CaseLoader, "load", return_value=sample_case_config), \
+            patch.object(main_module, "create_session_row"):
+        results = await asyncio.gather(call(), call())
+
+    assert sorted(results) == [200, 429]
+    assert created["n"] == 1

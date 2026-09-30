@@ -8,9 +8,12 @@ transcript + 案例(cases/case_npcs),把「案例人设里的让步阶梯/硬底
 都不会影响结束流程 —— 只是详情页显示「未评分」或「评分失败」。
 """
 import asyncio
+import json
 import logging
 from pathlib import Path
 from typing import Optional
+
+import httpx
 
 from backend import llm
 from backend.config import settings
@@ -142,7 +145,9 @@ async def score_session(case: Optional[dict], transcript: list[dict]) -> dict:
         raise llm.LLMNotConfiguredError("未配置 LLM")
 
     system = _load_prompt().rstrip() + "\n\n" + _dimensions_block()
-    user_content = _build_case_context(case or {}) + "\n\n【对话记录】\n" + _format_transcript(transcript)
+    user_content = llm.wrap_user_content(
+        _build_case_context(case or {}) + "\n\n【对话记录】\n" + _format_transcript(transcript)
+    )
     messages: list[dict] = [{"role": "user", "content": user_content}]
 
     last_err: Optional[str] = None
@@ -191,7 +196,7 @@ async def run_review(session_id: str) -> None:
         await asyncio.to_thread(upsert_review, session_id, "pending", None, [], "", "", None)
         try:
             result = await score_session(case, transcript)
-        except (llm.LLMParseError, llm.LLMNotConfiguredError) as exc:
+        except (llm.LLMParseError, llm.LLMNotConfiguredError, httpx.HTTPError, json.JSONDecodeError) as exc:
             await asyncio.to_thread(
                 upsert_review, session_id, "failed", None, [], "", "", settings.llm_model
             )
@@ -213,6 +218,21 @@ async def run_review(session_id: str) -> None:
         logger.exception("review unexpected error for %s", session_id)
 
 
+# 进程内 in-flight 去重:end 与 reaper 等调用点可能并发触发同一会话的评审,
+# 靠它避免双跑(双倍 LLM 成本 + last-write-wins)。重启后由 DB 层 status=='done' 兜底。
+_in_flight: set[str] = set()
+
+
 def schedule_review(session_id: str) -> None:
-    """fire-and-forget 触发评分(后台任务),不阻塞会话结束流程。"""
-    asyncio.create_task(run_review(session_id))
+    """fire-and-forget 触发评分(后台任务),不阻塞会话结束流程。进程内去重防双跑。"""
+    if session_id in _in_flight:
+        return
+    _in_flight.add(session_id)
+
+    async def _run():
+        try:
+            await run_review(session_id)
+        finally:
+            _in_flight.discard(session_id)
+
+    asyncio.create_task(_run())

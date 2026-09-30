@@ -175,3 +175,14 @@ async def test_send_audio_raises_when_dead(mock_websocket, mock_settings):
 
     with pytest.raises(AliyunClientError):
         await client.send_audio(b"\x00\x01")
+
+
+@pytest.mark.asyncio
+async def test_inject_context_raises_when_dead(mock_websocket, mock_settings):
+    """dead 后 inject_context 应短路抛错,不再尝试写已断的连接。"""
+    client = AliyunClient(api_key="sk-test", ws_url="wss://test", voice="v", system_prompt="x")
+    client.ws = mock_websocket  # ws 尚在,但已被标记 dead
+    client._dead = True
+
+    with pytest.raises(AliyunClientError):
+        await client.inject_context("消费者说: 我要退")

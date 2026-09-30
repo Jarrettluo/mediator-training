@@ -152,3 +152,27 @@ async def test_chat_raises_when_no_text_block(configured):
     with patch.object(llm.httpx, "AsyncClient", return_value=fake_acm):
         with pytest.raises(llm.LLMParseError, match="无 text"):
             await llm._chat("SYS", [{"role": "user", "content": "hi"}])
+
+
+# ---------- prompt 注入分隔 ----------
+
+def test_wrap_user_content():
+    assert llm.wrap_user_content("x") == "<user_content>\nx\n</user_content>"
+
+
+@pytest.mark.asyncio
+async def test_parse_case_wraps_text_in_user_content(configured):
+    """用户数据应被 <user_content> 分隔符包裹,配合 prompt 数据指令防注入。"""
+    captured = {}
+
+    async def fake_chat(system, messages):
+        captured["messages"] = [dict(m) for m in messages]
+        return _valid_llm_json()
+
+    with patch.object(llm, "_chat", new=fake_chat):
+        await llm.parse_case("案情")
+
+    first_user = captured["messages"][0]["content"]
+    assert first_user.startswith("<user_content>")
+    assert "案情" in first_user
+    assert first_user.endswith("</user_content>")
