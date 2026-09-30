@@ -1,5 +1,10 @@
 /* 案例选择页样式 */
+/* 首页内容区:作为 flex 列的滚动区,顶部固定时下方独立滚动 */
 .home-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 26px var(--space-md) 40px;
 }
 

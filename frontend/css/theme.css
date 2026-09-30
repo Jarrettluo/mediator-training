@@ -99,6 +99,22 @@ body.training-active #app {
   height: 100%;
 }
 
+/* 「应用壳」布局:头部(logo/标题/操作)固定在顶部,下方内容区内部滚动(内容从头部底下滑过去)。
+   首页 / 历史 / 设置等列表页共用,由各页 <body> 直接挂 .app-shell 类(静态页面,无需 JS 切换)。 */
+body.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+body.app-shell #app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+body.app-shell #app > .top-bar {
+  flex: 0 0 auto; /* 头部高度固定,不被下方滚动区压缩 */
+}
+
 body {
   max-width: 560px;
   min-height: 100vh;

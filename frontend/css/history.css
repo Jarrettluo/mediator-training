@@ -4,6 +4,14 @@
   padding: 24px var(--space-md) 40px;
 }
 
+/* 历史页内容区:顶栏固定时作为滚动区(与首页 .home-content 同款) */
+.history-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .history-list {
   display: flex;
   flex-direction: column;
