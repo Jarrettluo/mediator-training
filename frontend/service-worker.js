@@ -1,5 +1,5 @@
 // 简易 PWA Service Worker - 缓存首屏资源
-const CACHE_VERSION = "mediator-training-v2-023";
+const CACHE_VERSION = "mediator-training-v2-024";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -39,8 +39,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 网络优先, 失败时回退到缓存
+  // `cache: "no-store"` 强制绕过 HTTP 缓存 —— 否则 SW 内的 fetch 可能拿到
+  // 启发式新鲜度的旧副本,连网都不发,表现为「改完 JS 刷新还是旧的」。
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: "no-store" })
       .then((response) => {
         // 成功:克隆到缓存
         if (response.ok) {
