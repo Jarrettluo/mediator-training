@@ -93,6 +93,15 @@ def test_create_session(sample_case_config, authed_client):
         assert "session_id" in data
 
 
+def test_create_session_rejected_when_at_capacity(authed_client):
+    """并发会话数达上限时 POST /api/sessions 应返回 429。"""
+    from backend.config import settings
+    fake_active = list(range(settings.max_active_sessions + 1))
+    with patch.object(main_module.session_manager, "list_active", return_value=fake_active):
+        r = authed_client.post("/api/sessions", json={"case_id": "case_test"})
+        assert r.status_code == 429
+
+
 def make_active_session():
     npc = MagicMock()
     npc.client = MagicMock()
@@ -102,6 +111,7 @@ def make_active_session():
         npc_sessions={"consumer": npc},
     )
     log = MagicMock()
+    log.append_async = AsyncMock()  # _on_npc_transcript 用到的异步写日志
     ctx = ActiveSession(
         session=session,
         log=log,

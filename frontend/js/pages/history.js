@@ -1,6 +1,6 @@
 import { listHistory } from "../api.js";
 import { ensureAuthed } from "../auth-guard.js";
-import { formatUtcTimestamp } from "../time.js";
+import { formatUtcTimestamp, toUtcDate } from "../time.js";
 
 const $app = document.getElementById("app");
 
@@ -38,8 +38,10 @@ function formatDate(s) {
 }
 
 function durationLabel(start, end) {
-  if (!start || !end) return "";
-  const ms = new Date(end) - new Date(start);
+  const s = toUtcDate(start);
+  const e = toUtcDate(end);
+  if (!s || !e) return "";
+  const ms = e - s;
   const min = Math.floor(ms / 60000);
   return min > 0 ? `${min} 分钟` : `${Math.max(0, Math.floor(ms / 1000))} 秒`;
 }

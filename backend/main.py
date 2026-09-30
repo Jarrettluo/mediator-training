@@ -1,8 +1,10 @@
 """FastAPI 主入口 - WebSocket 端点 + REST API"""
 import asyncio
+import base64
 import json
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -15,10 +17,10 @@ from pydantic import BaseModel
 
 from backend.config import settings
 from backend.case_loader import CaseLoader
-from backend.session_manager import session_manager, SessionManager, Session
+from backend.session_manager import session_manager, SessionManager, Session, SESSION_IDLE_TTL_SECONDS
 from backend.audio_router import AudioRouter
 from backend.transcript_log import TranscriptLog, TranscriptEntry
-from backend.db import init_db, create_session_row
+from backend.db import init_db, create_session_row, end_session as db_end_session
 from backend.history_store import list_all as list_history, get as get_history
 from backend.auth import (
     COOKIE_NAME,
@@ -59,11 +61,46 @@ async def _finalize_session(session_id: str, log: TranscriptLog) -> None:
     await _safe_end(session_id, session_manager)
 
 
+async def _reaper_loop() -> None:
+    """周期回收 idle 超时的孤儿会话,释放上游 WS 连接与内存。
+
+    每次 POST /api/sessions 会 eager 开 2 条阿里云 WS;若客户端从不连 WS、
+    或网络无 FIN 掉线,会话会永远滞留。这里按 last_activity 判 idle 回收。
+    """
+    while True:
+        await asyncio.sleep(60)
+        try:
+            reaped = await session_manager.reap_idle(SESSION_IDLE_TTL_SECONDS)
+            for session in reaped:
+                if session.ever_connected:
+                    # 连过 WS 但被判 idle:补写结束标记,让已录的转写进入历史
+                    try:
+                        await asyncio.to_thread(db_end_session, session.session_id, 1)
+                    except Exception as e:
+                        logger.warning(f"reaper freeze failed for {session.session_id}: {e}")
+                logger.info(f"reaped idle session {session.session_id}")
+        except Exception:
+            logger.exception("session reaper error")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    if not settings.secure_cookies:
+        logger.warning(
+            "secure_cookies=False: 会话 Cookie 未加 Secure 标记,仅限 localhost 开发;"
+            "任何非 localhost 部署前请置 SECURE_COOKIES=true 并更换 SESSION_SECRET/ADMIN_PASSWORD_HASH"
+        )
+    reaper_task = asyncio.create_task(_reaper_loop())
     logger.info("Application started")
-    yield
+    try:
+        yield
+    finally:
+        reaper_task.cancel()
+        try:
+            await reaper_task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(title="调解员训练 API", version="2.0", lifespan=lifespan)
@@ -166,7 +203,8 @@ async def get_case(case_id: str):
     try:
         c = loader.load(case_id)
     except Exception as e:
-        raise HTTPException(404, str(e))
+        logger.warning(f"case load failed for {case_id}: {e}")
+        raise HTTPException(404, "剧本不存在")
     return {
         "case_id": c.case_id,
         "title": c.title,
@@ -196,11 +234,14 @@ class CreateSessionReq(BaseModel):
 @app.post("/api/sessions", dependencies=[Depends(require_auth)])
 async def create_session(req: CreateSessionReq):
     """创建训练会话"""
+    if len(session_manager.list_active()) >= settings.max_active_sessions:
+        raise HTTPException(429, "并发训练会话数已达上限，请稍后再试")
     loader = CaseLoader()
     try:
         case = loader.load(req.case_id)
     except Exception as e:
-        raise HTTPException(404, str(e))
+        logger.warning(f"case load failed for {req.case_id}: {e}")
+        raise HTTPException(404, "剧本不存在")
     session_id = await session_manager.create(
         case_config=case,
         api_key=settings.dashscope_api_key,
@@ -214,6 +255,7 @@ async def create_session(req: CreateSessionReq):
 @app.get("/api/history", dependencies=[Depends(require_auth)])
 async def api_list_history(limit: int = 50):
     """列出训练历史"""
+    limit = max(1, min(limit, 200))
     return await asyncio.to_thread(list_history, limit)
 
 
@@ -287,7 +329,7 @@ class ActiveSession:
             text=text,
             npc_id=npc_id,
         )
-        await asyncio.to_thread(self.log.append, entry)
+        await self.log.append_async(entry)
         if hasattr(self, "_ws_send"):
             await self._ws_send({
                 "type": "transcript",
@@ -349,6 +391,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
         await ws.send_json({"type": "error", "message": "session not found"})
         await ws.close()
         return
+    session.ever_connected = True
 
     # 构建会话上下文（回填已有转写，让重连后切换摘要仍带上下文）
     log = await TranscriptLog.restore(session_id)
@@ -383,6 +426,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
     try:
         while True:
             raw = await ws.receive_text()
+            session.last_activity = time.time()
             msg = json.loads(raw)
             msg_type = msg.get("type")
 
@@ -405,7 +449,6 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 await ws.send_json({"type": "npc_activated", "npc": npc_id})
 
             elif msg_type == "audio_chunk":
-                import base64
                 audio_bytes = base64.b64decode(msg["data"])
                 # 只在每 10 块打 DEBUG,避免刷屏
                 if not hasattr(ctx, "_mediator_chunk_count"):

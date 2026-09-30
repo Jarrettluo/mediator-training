@@ -107,3 +107,25 @@ async def test_create_rolls_back_partial_connections_on_failure(sample_case_conf
 
         good.close.assert_awaited_once()  # 已启动的第 1 个 NPC 被回滚关闭
         assert sm.list_active() == []     # 不登记半成品会话
+
+
+@pytest.mark.asyncio
+async def test_reap_idle_ends_only_stale_sessions(sample_case_config, mock_settings):
+    """reap_idle 只回收 idle 超时的会话,活跃的保留且被回收者关掉 NPC。"""
+    with patch("backend.session_manager.NpcSession") as MockNpc:
+        MockNpc.return_value.start = AsyncMock()
+        MockNpc.return_value.close = AsyncMock()
+        sm = SessionManager()
+        stale_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+        fresh_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+
+        sm.get(stale_id).last_activity = 0.0  # 很久以前 → 必被判 idle
+        # fresh 保持 create 时写入的当前时间戳
+
+        reaped = await sm.reap_idle(600)
+
+        assert [s.session_id for s in reaped] == [stale_id]
+        assert sm.get(stale_id) is None
+        assert sm.get(fresh_id) is not None
+        # 被回收的 stale 会话的 2 个 NPC 都被 close
+        assert MockNpc.return_value.close.await_count == 2

@@ -11,6 +11,10 @@ from backend.npc_session import NpcSession
 
 logger = logging.getLogger(__name__)
 
+# 会话 idle 超时阈值(秒)。阿里云约 180s 空闲即断开上游;取 10 分钟足够覆盖正常训练的中场停顿,
+# 又能及时回收「创建后从未连 WS / 客户端无 FIN 掉线」的孤儿会话。
+SESSION_IDLE_TTL_SECONDS = 600
+
 
 @dataclass
 class Session:
@@ -22,7 +26,10 @@ class Session:
     api_key: str
     ws_url: str
     ended_at: Optional[float] = None
-    final_round: int = 1
+    # 最近一次收到 WS 活动的时间(音频/切换/结束等)。回收器据此判定 idle。
+    last_activity: float = 0.0
+    # 是否曾建立过 WS 连接:回收时用它决定要不要补写 DB 结束标记(与否都避免孤儿漏历史)。
+    ever_connected: bool = False
 
 
 class SessionManager:
@@ -72,13 +79,15 @@ class SessionManager:
                     pass
             raise
 
+        now = time.time()
         self._sessions[session_id] = Session(
             session_id=session_id,
             case_config=case_config,
             npc_sessions=npc_sessions,
-            started_at=time.time(),
+            started_at=now,
             api_key=api_key,
             ws_url=ws_url,
+            last_activity=now,
         )
         logger.info(f"Session {session_id} created for case {case_config.case_id}")
         return session_id
@@ -100,6 +109,20 @@ class SessionManager:
     def list_active(self) -> list[str]:
         """列出所有活跃 session_id(供调试/管理用)"""
         return list(self._sessions.keys())
+
+    async def reap_idle(self, max_idle_seconds: float) -> list[Session]:
+        """结束 idle 超时的会话,返回被回收的 Session 列表(已从注册表移除)。
+
+        调用方(回收器)负责对 `ever_connected` 的会话补写 DB 结束标记。
+        """
+        now = time.time()
+        reaped: list[Session] = []
+        for sid in list(self._sessions.keys()):
+            session = self._sessions[sid]
+            if now - session.last_activity > max_idle_seconds:
+                reaped.append(session)
+                await self.end(sid)
+        return reaped
 
     # 内部占位回调
     async def _noop_audio(self, audio_b64: str) -> None:

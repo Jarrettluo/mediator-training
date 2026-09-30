@@ -149,19 +149,6 @@ class AliyunClient:
         }
         await self.ws.send(json.dumps(event))
 
-    async def cancel_response(self) -> None:
-        """取消当前正在进行的模型回复。
-
-        切换 NPC 时调用,避免上一个 NPC 的音频继续 stream 造成叠加。
-        """
-        if not self.ws:
-            return
-        try:
-            logger.debug("Aliyun -> response.cancel")
-            await self.ws.send(json.dumps({"type": "response.cancel"}))
-        except Exception as e:
-            logger.debug(f"cancel_response failed (non-fatal): {e}")
-
     async def inject_context(self, text: str) -> None:
         """注入共享对话摘要到上下文, 触发新响应。
 
@@ -256,19 +243,3 @@ class AliyunClient:
             logger.debug(f"Aliyun response.done status={status}")
             if self._callbacks["on_response_done"]:
                 await self._callbacks["on_response_done"]()
-
-    async def _recv_once(self) -> None:
-        """单次接收(测试用)"""
-        if not self.ws:
-            return
-        try:
-            raw = await asyncio.wait_for(self.ws.recv(), timeout=1.0)
-            if isinstance(raw, str):
-                await self._handle_event(json.loads(raw))
-        except asyncio.TimeoutError:
-            pass
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            # 测试中 mock 的 side_effect 可能耗尽, 静默忽略
-            pass

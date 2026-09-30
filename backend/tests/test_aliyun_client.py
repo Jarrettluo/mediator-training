@@ -100,8 +100,6 @@ async def test_close_calls_websocket_close(mock_websocket, mock_settings):
 async def test_response_done_callback_fires(mock_websocket, mock_settings):
     """收到 response.done 事件时应触发 on_response_done 回调"""
     on_response_done = AsyncMock()
-    on_transcript = AsyncMock()
-    on_audio = AsyncMock()
 
     client = AliyunClient(
         api_key="sk-test",
@@ -109,21 +107,9 @@ async def test_response_done_callback_fires(mock_websocket, mock_settings):
         voice="voice-1",
         system_prompt="test",
     )
+    client._callbacks["on_response_done"] = on_response_done
 
-    # 让 recv 在第一次返回 session.created, 第二次返回 response.done
-    mock_websocket.recv.side_effect = [
-        json.dumps({"type": "session.created"}),
-        json.dumps({"type": "response.done"}),
-    ]
-
-    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
-        await client.connect(
-            on_audio_delta=on_audio,
-            on_transcript=on_transcript,
-            on_response_done=on_response_done,
-        )
-        # 手动触发一次 recv 循环
-        await client._recv_once()
+    await client._handle_event({"type": "response.done", "response": {"status": "completed"}})
 
     on_response_done.assert_awaited_once()
 

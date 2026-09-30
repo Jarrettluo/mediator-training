@@ -112,13 +112,25 @@ class _RateLimiter:
 
     def allow(self, key: str) -> bool:
         now = time.time()
+        self._sweep(now)
         cutoff = now - self.window_seconds
         hits = [t for t in self._hits.get(key, []) if t > cutoff]
-        self._hits[key] = hits
-        if len(hits) >= self.max_attempts:
-            return False
+        if hits:
+            self._hits[key] = hits
+            if len(hits) >= self.max_attempts:
+                return False
+        else:
+            self._hits.pop(key, None)
         hits.append(now)
+        self._hits[key] = hits
         return True
+
+    def _sweep(self, now: float) -> None:
+        """键数超阈值时删掉一天以上无活动的键,防止 IP 无限增长导致内存缓增。"""
+        if len(self._hits) <= 1024:
+            return
+        for k in [k for k, v in self._hits.items() if not any(t > now - 86400 for t in v)]:
+            self._hits.pop(k, None)
 
 
 _login_limiter = _RateLimiter()

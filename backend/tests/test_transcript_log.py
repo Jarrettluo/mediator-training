@@ -85,3 +85,17 @@ async def test_restore_reads_existing_transcript():
     assert len(log.entries) == 1
     assert log.entries[0].text == "我要退款"
     assert "消费者" in log.get_summary_for_npc("operator")
+
+
+@pytest.mark.asyncio
+async def test_append_async_writes_memory_and_db():
+    """append_async 内存写留在事件循环、SQLite 写走线程池,二者都落。"""
+    create_session_row("sess_async", "case_test")
+    log = TranscriptLog("sess_async")
+
+    await log.append_async(make_entry(1, "consumer", "我要退费", npc_id="consumer"))
+
+    assert len(log.entries) == 1                       # 内存已落
+    rows = get_session_transcript("sess_async")
+    assert len(rows) == 1                              # SQLite 已落
+    assert rows[0]["text"] == "我要退费"

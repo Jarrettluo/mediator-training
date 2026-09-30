@@ -27,7 +27,7 @@ class TranscriptLog:
         self.entries: list[TranscriptEntry] = []
 
     def append(self, entry: TranscriptEntry) -> None:
-        """追加一条(内存 + SQLite)"""
+        """追加一条(内存 + SQLite,同步)。仅测试/批处理用;生产走 append_async。"""
         self.entries.append(entry)
         append_transcript(
             session_id=self.session_id,
@@ -35,6 +35,21 @@ class TranscriptLog:
             role=entry.role,
             text=entry.text,
             npc_id=entry.npc_id,
+        )
+
+    async def append_async(self, entry: TranscriptEntry) -> None:
+        """异步追加:内存 append 留在事件循环,仅 SQLite 写入丢进线程池。
+
+        避免 `entries` 列表被事件循环(读摘要)与 to_thread 工作线程(写)并发访问。
+        """
+        self.entries.append(entry)
+        await asyncio.to_thread(
+            append_transcript,
+            self.session_id,
+            entry.round,
+            entry.role,
+            entry.text,
+            entry.npc_id,
         )
 
     @classmethod

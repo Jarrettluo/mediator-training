@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     admin_password_hash: str                 # 管理员密码的 PBKDF2 散列（必填）
     secure_cookies: bool = False             # HTTPS 部署时置 True，让 Cookie 带 Secure 标记
 
+    # 并发训练会话上限(每次会话 eager 建 2 条上游 WS,封顶防资源耗尽)
+    max_active_sessions: int = 10
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
