@@ -1,19 +1,7 @@
 """训练记录的持久化与查询"""
-import json
 from typing import Optional
 
 from backend.db import get_connection, get_session, get_session_transcript
-
-
-def freeze_history(session_id: str, log, final_round: Optional[int] = None) -> None:
-    """训练结束时调用, 生成历史快照。
-
-    注意: transcript 已经在 append 时实时写入,
-    这里只需确保 session 表标记 ended(由 log.freeze 完成)。
-    本函数目前是占位(为后续添加历史快照预留)。
-    """
-    # 已经在 transcript_log.freeze() 中处理 session 结束标记
-    pass
 
 
 def list_all(limit: int = 50) -> list[dict]:

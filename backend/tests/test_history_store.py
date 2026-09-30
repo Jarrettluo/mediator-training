@@ -24,7 +24,6 @@ def test_freeze_writes_history():
     log.append(TranscriptEntry(round=1, role="mediator", text="开场", npc_id=None))
     log.append(TranscriptEntry(round=1, role="consumer", text="我要退费", npc_id="consumer"))
     log.freeze(final_round=3)
-    history_store.freeze_history("sess_h1", log, final_round=3)
 
     items = history_store.list_all()
     assert len(items) == 1
@@ -39,8 +38,6 @@ def test_list_all_orders_by_started_at_desc():
     log_b = TranscriptLog("sess_b")
     log_a.freeze(final_round=1)
     log_b.freeze(final_round=1)
-    history_store.freeze_history("sess_a", log_a)
-    history_store.freeze_history("sess_b", log_b)
     items = history_store.list_all()
     assert len(items) == 2
 
@@ -51,7 +48,6 @@ def test_get_includes_transcript():
     log = TranscriptLog("sess_g")
     log.append(TranscriptEntry(round=1, role="consumer", text="退款", npc_id="consumer"))
     log.freeze(final_round=1)
-    history_store.freeze_history("sess_g", log)
 
     detail = history_store.get("sess_g")
     assert detail is not None
