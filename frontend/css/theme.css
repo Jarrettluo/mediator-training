@@ -14,6 +14,19 @@
   --color-warning: #b45309;
   --color-warning-soft: #fef3c7;
 
+  /* 评分等级配色(历史列表评分条 + 详情评审卡共用)。
+     四档对应「金银铜红」勋章隐喻:优秀=金/琥珀、良好=银灰、及格=铜橙、需提升=红。 */
+  --score-excellent: #b45309;
+  --score-excellent-soft: #fdeec5;
+  --score-good: #475569;
+  --score-good-soft: #e2e8f0;
+  --score-fair: #c2410c;
+  --score-fair-soft: #ffedd5;
+  --score-poor: #dc2626;
+  --score-poor-soft: #fee2e2;
+  --score-none: #64748b;
+  --score-none-soft: #eef2f8;
+
   --bg-primary: #f5f7fb;
   --bg-secondary: #eef2f8;
   --bg-card: #ffffff;

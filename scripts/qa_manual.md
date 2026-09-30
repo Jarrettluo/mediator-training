@@ -87,16 +87,20 @@ curl -s -X POST http://localhost:8000/api/sessions \
 
 ### 8. 历史列表 (history.html)
 - [ ] 列出刚完成的训练
-- [ ] 显示案例名、开始时间、时长
-- [ ] 点击进入详情
+- [ ] 卡片显示案例名、一句话简介、难度标签、训练人员、开始时间、时长
+- [ ] 卡片右侧有**全高评分条**：分数 + 等级（优秀/良好/及格/需提升），背景随分数段变色
+- [ ] 评分未出时评分条为灰色「评分中 / 未评分」
+- [ ] 列表尾部有「清空历史记录」按钮，点击弹确认，确认后列表清空为「暂无训练记录」
+- [ ] 点击卡片进入详情
 
 > 中途关掉页面而不走「结束」的会话**不会**出现在历史里 —— `/api/history`
 > 只返回 `ended_at IS NOT NULL` 的行。
 
 ### 9. 历史详情 (history-detail.html)
-- [ ] 显示完整对话记录
-- [ ] 各角色颜色正确
-- [ ] 包含回合号
+- [ ] 顶部显示案例标题、简介、训练人员、开始/结束时间、难度
+- [ ] **AI 评审卡片**：总分徽章 + 四维度小分条（立场把握/让步推进/沟通与中立/结案推进）+ 评审意见 + 调整建议
+- [ ] 会话刚结束立即打开详情时，评审卡显示「评分中」，几秒后自动刷新出结果
+- [ ] 显示完整对话记录，各角色颜色正确，包含回合号
 - [ ] 不再出现「评委提示」这一角色标签
 
 ### 10. 设置 (settings.html)
@@ -144,29 +148,10 @@ PYTHONPATH="C:/Project/python/消费者调解" ../.venv/Scripts/python.exe \
 > （Let's Encrypt / 云厂商证书），或在前置 nginx 上终止 TLS 再转发到 8000。
 > 前端 WebSocket 会按页面协议自动选 `ws:`/`wss:`（`frontend/js/ws.js:23`），无需改配置。
 
-## 探针验证（Task 2 / Task 3，用完即删）
-
-两个只在真机上能跑的验证。**探针页不参与生产路径**，结论出来后就删掉。
-
-```bash
-./scripts/probe_worklet.sh                # 建会话 + 假麦克风开探针页（默认 8000）
-```
-
-**A. AudioWorklet 全链路** —— 探针页上核对三处：`init 消息` 变为绿色「已收到」、
-`worklet frames` 持续递增、`本地已发 chunk` 持续递增；再看后端日志出现
-`RECV audio_chunk ... bytes=1280`。三项齐了才算通。
-
-**B. ASR delta 事件** —— 去掉 `--use-fake-device-for-media-stream` 用真麦克风说话，
-然后在后端日志里数事件：
-
-```bash
-grep -o "Aliyun event: type=[a-z_.]*" <后端日志> | sort | uniq -c | sort -rn
-```
-
-结论已由官方协议文档确认为「会下发」，详见 `docs/reference/asr-delta-verification.md`。
-
 ## 已知限制
-- 暂未实现 AI 训练点评(后续版本)
+- **AI 评审 = best-effort**：依赖 `LLM_BASE_URL/LLM_API_KEY/LLM_MODEL` 配置。未配置或评分
+  中进程被杀，详情页会显示「未评分 / 评分中」，不阻塞训练本体。评分标准取案例 NPC 的
+  `system_prompt`（让步阶梯/硬底线）。
 - 暂未实现多剧本(MVP 只 1 个)
 - 拟真插画头像可能缺失,使用 initials 头像降级
 - **评委角色已移除**（v2 改为「消费者 / 经营者」两方）。`EvaluatorAgent` 类及其模块已删除，

@@ -28,7 +28,11 @@ from backend.db import (
     end_session as db_end_session,
     get_case_from_db,
 )
-from backend.history_store import list_all as list_history, get as get_history
+from backend.history_store import (
+    list_all as list_history,
+    get as get_history,
+    clear as clear_history,
+)
 from backend.auth import (
     COOKIE_NAME,
     authenticate_admin,
@@ -38,7 +42,7 @@ from backend.auth import (
     require_auth,
     _RateLimiter,
 )
-from backend import llm
+from backend import llm, review
 
 logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger(__name__)
@@ -70,6 +74,7 @@ async def _finalize_session(session_id: str, log: TranscriptLog) -> None:
         await asyncio.to_thread(log.freeze, 1)
     except Exception as e:
         logger.warning(f"freeze failed for {session_id}: {e}")
+    review.schedule_review(session_id)
     await _safe_end(session_id, session_manager)
 
 
@@ -90,6 +95,7 @@ async def _reaper_loop() -> None:
                         await asyncio.to_thread(db_end_session, session.session_id, 1)
                     except Exception as e:
                         logger.warning(f"reaper freeze failed for {session.session_id}: {e}")
+                    review.schedule_review(session.session_id)
                 logger.info(f"reaped idle session {session.session_id}")
         except Exception:
             logger.exception("session reaper error")
@@ -309,9 +315,9 @@ class CreateSessionReq(BaseModel):
     case_id: str
 
 
-@app.post("/api/sessions", dependencies=[Depends(require_auth)])
-async def create_session(req: CreateSessionReq):
-    """创建训练会话"""
+@app.post("/api/sessions")
+async def create_session(req: CreateSessionReq, username: str = Depends(require_auth)):
+    """创建训练会话(记录训练人员 = 登录用户名)"""
     if len(session_manager.list_active()) >= settings.max_active_sessions:
         raise HTTPException(429, "并发训练会话数已达上限，请稍后再试")
     loader = CaseLoader()
@@ -326,7 +332,7 @@ async def create_session(req: CreateSessionReq):
         ws_url=settings.ali_ws_url,
     )
     # 创建 session row in DB
-    await asyncio.to_thread(create_session_row, session_id, req.case_id)
+    await asyncio.to_thread(create_session_row, session_id, req.case_id, username)
     return {"session_id": session_id}
 
 
@@ -344,6 +350,13 @@ async def api_get_history(session_id: str):
     if not detail:
         raise HTTPException(404, "not found")
     return detail
+
+
+@app.delete("/api/history", dependencies=[Depends(require_auth)])
+async def api_clear_history():
+    """清空全部历史记录(已结束会话 + 其转写与评审),返回删除条数。"""
+    deleted = await asyncio.to_thread(clear_history)
+    return {"deleted": deleted}
 
 
 # ============ WebSocket ============
@@ -545,6 +558,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 # 卡住导致用户觉得结束按钮没反应。
                 await asyncio.to_thread(log.freeze, 1)
                 await ws.send_json({"type": "session_ended"})
+                review.schedule_review(session_id)
                 asyncio.create_task(_safe_end(session_id, session_manager))
                 break
 
@@ -592,10 +606,6 @@ if FRONTEND_DIR.is_dir():
             FRONTEND_DIR / "audio-worklet-processor.js",
             media_type="application/javascript",
         )
-
-    @app.get("/probe-worklet.html")
-    async def probe_page():
-        return FileResponse(FRONTEND_DIR / "probe-worklet.html")
 
     @app.get("/session.html")
     async def session_page():

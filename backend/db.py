@@ -35,6 +35,18 @@ def init_db() -> None:
           status TEXT DEFAULT 'active'
         );
 
+        CREATE TABLE IF NOT EXISTS session_reviews (
+          session_id TEXT PRIMARY KEY,
+          status TEXT NOT NULL DEFAULT 'pending',
+          score INTEGER,
+          dimensions TEXT NOT NULL DEFAULT '[]',
+          opinion TEXT NOT NULL DEFAULT '',
+          suggestions TEXT NOT NULL DEFAULT '',
+          model TEXT,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (session_id) REFERENCES sessions(session_id)
+        );
+
         CREATE TABLE IF NOT EXISTS transcript_entries (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           session_id TEXT NOT NULL,
@@ -78,9 +90,17 @@ def init_db() -> None:
           FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE
         );
         """)
+        _migrate(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """幂等迁移:为既有库补列(项目无迁移框架, ALTER 前先查表结构)。"""
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
+    if "username" not in cols:
+        conn.execute("ALTER TABLE sessions ADD COLUMN username TEXT")
 
 
 def reset_db() -> None:
@@ -90,13 +110,13 @@ def reset_db() -> None:
         os.remove(path)
 
 
-def create_session_row(session_id: str, case_id: str) -> None:
-    """创建 session 行"""
+def create_session_row(session_id: str, case_id: str, username: Optional[str] = None) -> None:
+    """创建 session 行。username 为训练人员(登录用户名),老库无此列时靠 _migrate 补齐。"""
     conn = get_connection()
     try:
         conn.execute(
-            "INSERT INTO sessions (session_id, case_id) VALUES (?, ?)",
-            (session_id, case_id),
+            "INSERT INTO sessions (session_id, case_id, username) VALUES (?, ?, ?)",
+            (session_id, case_id, username),
         )
         conn.commit()
     finally:
@@ -152,6 +172,82 @@ def end_session(session_id: str, final_round: int) -> None:
             (final_round, session_id),
         )
         conn.commit()
+    finally:
+        conn.close()
+
+
+# ---------- AI 评审(session_reviews) ----------
+
+def upsert_review(
+    session_id: str,
+    status: str,
+    score: Optional[int],
+    dimensions: list[dict],
+    opinion: str,
+    suggestions: str,
+    model: Optional[str],
+) -> None:
+    """插入或覆盖一条评审。status: pending / done / failed。dimensions 为 JSON。"""
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO session_reviews
+              (session_id, status, score, dimensions, opinion, suggestions, model)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(session_id) DO UPDATE SET
+              status = excluded.status,
+              score = excluded.score,
+              dimensions = excluded.dimensions,
+              opinion = excluded.opinion,
+              suggestions = excluded.suggestions,
+              model = excluded.model,
+              created_at = CURRENT_TIMESTAMP
+            """,
+            (
+                session_id,
+                status,
+                score,
+                json.dumps(dimensions or [], ensure_ascii=False),
+                opinion or "",
+                suggestions or "",
+                model,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_review(session_id: str) -> Optional[dict]:
+    """取单条评审;不存在返回 None。dimensions 字段反序列化为 list[dict]。"""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM session_reviews WHERE session_id = ?", (session_id,)
+        ).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["dimensions"] = json.loads(d["dimensions"] or "[]")
+        return d
+    finally:
+        conn.close()
+
+
+def clear_history() -> int:
+    """清空全部已结束会话(及其 transcript / 评审),返回删除的会话数。
+
+    未开 PRAGMA foreign_keys,故先显式删子表再删 sessions;只清 ended_at IS NOT NULL。
+    """
+    conn = get_connection()
+    try:
+        ended = "SELECT session_id FROM sessions WHERE ended_at IS NOT NULL"
+        conn.execute(f"DELETE FROM transcript_entries WHERE session_id IN ({ended})")
+        conn.execute(f"DELETE FROM session_reviews WHERE session_id IN ({ended})")
+        cur = conn.execute("DELETE FROM sessions WHERE ended_at IS NOT NULL")
+        conn.commit()
+        return cur.rowcount
     finally:
         conn.close()
 

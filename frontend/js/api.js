@@ -59,6 +59,15 @@ export async function getHistory(sessionId) {
   return r.json();
 }
 
+export async function clearHistory() {
+  const r = await fetch(`${API_BASE}/api/history`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+  });
+  if (!r.ok) throw new Error(`Failed to clear history: ${r.status}`);
+  return r.json();
+}
+
 export async function login(username, password) {
   const r = await fetch(`${API_BASE}/api/auth/login`, {
     method: "POST",

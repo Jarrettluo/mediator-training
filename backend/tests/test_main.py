@@ -93,6 +93,29 @@ def test_create_session(sample_case_config, authed_client):
         assert "session_id" in data
 
 
+def test_create_session_records_trainer_username(sample_case_config, authed_client):
+    """创建会话时应把登录用户名记为训练人员。"""
+    from backend import db
+    from backend.config import settings
+    with patch.object(cl_module.CaseLoader, "load", return_value=sample_case_config):
+        r = authed_client.post("/api/sessions", json={"case_id": "case_test"})
+        assert r.status_code == 200
+        sid = r.json()["session_id"]
+    assert db.get_session(sid)["username"] == settings.admin_username
+
+
+def test_clear_history_endpoint(authed_client):
+    """DELETE /api/history 应清空已结束会话并返回删除条数。"""
+    from backend import db
+    db.create_session_row("sess_h1", "case_test", "admin")
+    db.end_session("sess_h1", 1)
+
+    r = authed_client.delete("/api/history")
+    assert r.status_code == 200
+    assert r.json() == {"deleted": 1}
+    assert db.get_session("sess_h1") is None
+
+
 def test_create_session_rejected_when_at_capacity(authed_client):
     """并发会话数达上限时 POST /api/sessions 应返回 429。"""
     from backend.config import settings
@@ -185,11 +208,13 @@ async def test_finalize_session_freezes_log_and_ends():
     """断开/结束时统一 freeze 并关闭上游连接。"""
     log = MagicMock()
     log.freeze = MagicMock()
-    with patch.object(main_module.session_manager, "end", new=AsyncMock()) as mock_end:
+    with patch.object(main_module.session_manager, "end", new=AsyncMock()) as mock_end, \
+            patch.object(main_module.review, "schedule_review") as mock_review:
         await main_module._finalize_session("sess_x", log)
 
     log.freeze.assert_called_once_with(1)
     mock_end.assert_awaited_once_with("sess_x")
+    mock_review.assert_called_once_with("sess_x")
 
 
 @pytest.mark.asyncio
