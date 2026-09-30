@@ -365,3 +365,36 @@
   font-size: var(--text-sm);
   white-space: nowrap;
 }
+
+/* --- 缺少 session_id 的空态：居中提示 + 圆弧按钮回首页 --- */
+.session-missing {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  padding: 0 var(--space-xl);
+  text-align: center;
+}
+.session-missing__text {
+  font-size: var(--text-md);
+  color: var(--text-muted);
+}
+.session-missing__home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 28px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--text-on-primary);
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.18s, transform 0.12s;
+}
+.session-missing__home:hover { background: var(--color-primary-bright); }
+.session-missing__home:active { transform: scale(0.97); }

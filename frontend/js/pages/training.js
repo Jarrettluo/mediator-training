@@ -12,7 +12,11 @@ const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
 
 if (!sessionId) {
-  $app.innerHTML = '<div class="loading">缺少 session_id</div>';
+  $app.innerHTML = `
+    <div class="session-missing">
+      <p class="session-missing__text">缺少 session_id</p>
+      <a class="session-missing__home" href="./index.html">回到首页</a>
+    </div>`;
   throw new Error("missing session_id");
 }
 
