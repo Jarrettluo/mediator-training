@@ -10,9 +10,23 @@ export async function listCases() {
   return r.json();
 }
 
+export async function health() {
+  const r = await fetch(`${API_BASE}/api/health`);
+  if (!r.ok) throw new Error(`Health check failed: ${r.status}`);
+  return r.json();
+}
+
 export async function getCase(caseId) {
-  const r = await fetch(`${API_BASE}/api/cases/${caseId}`);
+  const r = await fetch(`${API_BASE}/api/cases/${encodeURIComponent(caseId)}`);
   if (!r.ok) throw new Error(`Failed to get case: ${r.status}`);
+  return r.json();
+}
+
+export async function deleteCase(caseId) {
+  const r = await fetch(`${API_BASE}/api/cases/${encodeURIComponent(caseId)}`, {
+    method: "DELETE",
+  });
+  if (!r.ok) throw new Error(`Failed to delete case: ${r.status}`);
   return r.json();
 }
 

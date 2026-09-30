@@ -27,6 +27,8 @@ from backend.db import (
     create_session_row,
     end_session as db_end_session,
     get_case_from_db,
+    list_cases_from_db,
+    delete_case_from_db,
 )
 from backend.history_store import (
     list_all as list_history,
@@ -200,56 +202,66 @@ async def auth_me(request: Request):
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok"}
+    """存活 + 组件配置状态。只回布尔,不泄露 Key 本身。"""
+    return {
+        "status": "ok",
+        "dashscope_configured": bool(settings.dashscope_api_key),
+        "llm_configured": llm.is_configured(),
+    }
 
 
 @app.get("/api/cases", dependencies=[Depends(require_auth)])
 async def list_cases():
-    """列出所有可用剧本"""
-    loader = CaseLoader()
-    cases = loader.list_all()
+    """列出所有可用剧本(含元信息:来源 / 上传人 / 更新时间)。"""
     return [
         {
-            "case_id": c.case_id,
-            "title": c.title,
-            "summary": c.summary,
-            "difficulty": c.difficulty,
-            "difficulty_label": c.difficulty_label,
-            "estimated_minutes": c.estimated_minutes,
-            "tags": c.tags,
-            "npc_names": [p.name for p in c.npcs.values()],
+            "case_id": r["case_id"],
+            "title": r["title"],
+            "summary": r["summary"],
+            "difficulty": r["difficulty"],
+            "difficulty_label": r["difficulty_label"],
+            "estimated_minutes": r["estimated_minutes"],
+            "tags": r["tags"],
+            "source": r.get("source"),
+            "uploaded_by": r.get("uploaded_by"),
+            "created_at": r.get("created_at"),
+            "updated_at": r.get("updated_at"),
+            "npc_names": [n["name"] for n in r["npcs"]],
         }
-        for c in cases
+        for r in list_cases_from_db()
     ]
 
 
 @app.get("/api/cases/{case_id}", dependencies=[Depends(require_auth)])
 async def get_case(case_id: str):
-    """获取案例详情"""
-    loader = CaseLoader()
-    try:
-        c = loader.load(case_id)
-    except Exception as e:
-        logger.warning(f"case load failed for {case_id}: {e}")
+    """获取案例详情(含 NPC 及元信息)"""
+    r = get_case_from_db(case_id)
+    if not r:
         raise HTTPException(404, "剧本不存在")
     return {
-        "case_id": c.case_id,
-        "title": c.title,
-        "summary": c.summary,
-        "difficulty": c.difficulty,
-        "difficulty_label": c.difficulty_label,
-        "estimated_minutes": c.estimated_minutes,
-        "tags": c.tags,
+        "case_id": r["case_id"],
+        "title": r["title"],
+        "summary": r["summary"],
+        "difficulty": r["difficulty"],
+        "difficulty_label": r["difficulty_label"],
+        "estimated_minutes": r["estimated_minutes"],
+        "tags": r["tags"],
+        "source": r.get("source"),
+        "uploaded_by": r.get("uploaded_by"),
+        "created_at": r.get("created_at"),
+        "updated_at": r.get("updated_at"),
         "npcs": [
             {
-                "npc_id": p.npc_id,
-                "name": p.name,
-                "display_name": p.display_name,
-                "role_label": p.role_label,
-                "voice": p.voice,
-                "avatar": p.avatar,
+                "npc_id": p["npc_id"],
+                "name": p["name"],
+                "display_name": p["display_name"],
+                "role_label": p["role_label"],
+                "voice": p["voice"],
+                "avatar": p["avatar"],
+                "initial_demand": p["initial_demand"],
+                "bottom_line": p["bottom_line"],
             }
-            for p in c.npcs.values()
+            for p in r["npcs"]
         ],
     }
 
@@ -280,9 +292,9 @@ async def parse_case_endpoint(req: ParseCaseReq, request: Request):
         raise HTTPException(422, f"解析失败：{exc}")
 
 
-@app.post("/api/cases", dependencies=[Depends(require_auth)])
-async def create_case(request: Request):
-    """把(编辑后的)案例 JSON 入库。case_id 可空,后台生成 case_<hex8>。"""
+@app.post("/api/cases")
+async def create_case(request: Request, username: str = Depends(require_auth)):
+    """把(编辑后的)案例 JSON 入库。case_id 可空,后台生成 case_<hex8>。记录上传人 = 登录用户名。"""
     try:
         payload = await request.json()
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -307,8 +319,17 @@ async def create_case(request: Request):
     except CaseLoadError as exc:
         raise HTTPException(422, str(exc))
     case.case_id = case_id
-    CaseLoader().upsert_config(case, source="imported")
+    CaseLoader().upsert_config(case, source="imported", uploaded_by=username)
     return {"case_id": case_id}
+
+
+@app.delete("/api/cases/{case_id}", dependencies=[Depends(require_auth)])
+async def delete_case(case_id: str):
+    """删除案例。内置剧本(source=seed)会在下次启动时重新导入。"""
+    if not get_case_from_db(case_id):
+        raise HTTPException(404, "剧本不存在")
+    delete_case_from_db(case_id)
+    return {"deleted": case_id}
 
 
 class CreateSessionReq(BaseModel):

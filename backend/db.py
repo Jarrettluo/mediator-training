@@ -101,6 +101,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()}
     if "username" not in cols:
         conn.execute("ALTER TABLE sessions ADD COLUMN username TEXT")
+    case_cols = {row["name"] for row in conn.execute("PRAGMA table_info(cases)").fetchall()}
+    if "uploaded_by" not in case_cols:
+        conn.execute("ALTER TABLE cases ADD COLUMN uploaded_by TEXT")
 
 
 def reset_db() -> None:
@@ -264,15 +267,20 @@ def upsert_case(
     tags: list[str],
     source: str,
     npcs: list[dict],
+    uploaded_by: Optional[str] = None,
 ) -> None:
-    """插入或覆盖一个案例(含其 NPC 列表)。幂等:同 case_id 覆盖,先删旧 NPC 再插。"""
+    """插入或覆盖一个案例(含其 NPC 列表)。幂等:同 case_id 覆盖,先删旧 NPC 再插。
+
+    uploaded_by 仅在首次插入时写入;覆盖(如重启 re-seed)不吃 excluded.uploaded_by,
+    因此保留最初的上传人。
+    """
     conn = get_connection()
     try:
         conn.execute(
             """
             INSERT INTO cases (case_id, title, summary, difficulty, difficulty_label,
-                               estimated_minutes, tags, source, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                               estimated_minutes, tags, source, uploaded_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(case_id) DO UPDATE SET
               title = excluded.title,
               summary = excluded.summary,
@@ -285,7 +293,7 @@ def upsert_case(
             """,
             (
                 case_id, title, summary, difficulty, difficulty_label,
-                estimated_minutes, json.dumps(tags, ensure_ascii=False), source,
+                estimated_minutes, json.dumps(tags, ensure_ascii=False), source, uploaded_by,
             ),
         )
         conn.execute("DELETE FROM case_npcs WHERE case_id = ?", (case_id,))

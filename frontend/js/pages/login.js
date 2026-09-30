@@ -1,5 +1,9 @@
 // 登录页逻辑：表单校验 → POST /api/auth/login → 成功跳首页
 import { login } from "../api.js";
+import { APP_VERSION } from "../version.js";
+
+// 版本页脚(单一来源 version.js,避免与设置页漂移)
+document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
 
 const $ = (id) => document.getElementById(id);
 const $toast = $("toast");

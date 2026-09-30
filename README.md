@@ -1,31 +1,39 @@
-# 调解员训练应用 v2
+# 调解员训练系统
 
-基于阿里云 Qwen-Audio Realtime 的多人语音角色扮演调解训练系统。
+基于阿里云 Qwen-Audio Realtime 的消费纠纷调解技能训练应用：与 2 个 AI NPC（消费者 / 经营者）
+实时语音角色扮演，训练结束后由 LLM 自动给出四维度评分与改进建议。
+
+版本：**v0.0.1-20260930**
 
 ## 功能
 
-- 移动端 PWA,支持"添加到主屏幕"
-- 分标签对话:点标签切换"正在对谁说话",气泡按对话对象分栏,未读有角标
-- 2 个 AI NPC 实时语音对话(消费者、经营者)
-- 自动对讲机:全程无需按任何按钮,NPC 说话时自动暂停麦克风上传
-- 训练记录自动保存,可回看对话文字
+- **登录鉴权** —— 单管理员账号，PBKDF2 密码散列 + 签名 Cookie 会话
+- **移动端 PWA** —— 可「添加到主屏幕」，离线首屏缓存
+- **分标签对话** —— 点标签切换「正在对谁说话」，气泡按对话对象分栏，未读角标 + 标签预览
+- **实时语音** —— 2 个 AI NPC（消费者 / 经营者），阿里云 Qwen-Audio Realtime
+- **自动对讲机** —— NPC 说话时自动暂停麦克风上传（半双工门控）
+- **案例库** —— 内置剧本 + 粘贴剧情由 LLM 解析成结构化案例入库
+- **AI 训练评分** —— 四维度打分 + 评审意见 + 调整建议，历史列表全高评分条
+- **训练记录** —— 自动保存、可回看对话文字、一键清空历史
 
 ## 技术栈
 
-- 后端: Python 3.10+ / FastAPI / SQLite (直接 sqlite3,无 ORM)
-- 实时语音: 阿里云 Qwen-Audio Realtime (qwen-audio-3.0-realtime-flash)
-- 前端: 纯 HTML/CSS/JS (无构建步骤) / PWA
-- 测试: 后端 pytest + pytest-asyncio (56 个) / 前端 node 原生 runner (54 个)
+- 后端：Python 3.10+ / FastAPI / SQLite（直接 sqlite3 + WAL，无 ORM）
+- 实时语音：阿里云 Qwen-Audio Realtime
+- AI 解析与评分：LLM（Anthropic 兼容 `/v1/messages`）
+- 前端：纯 HTML/CSS/JS（ES module，无构建步骤）/ PWA
+- 测试：后端 pytest 132 个 / 前端 node 原生 runner 73 个
 
 ## 项目结构
 
 ```
 消费者调解/
-├── backend/                  # Python FastAPI 后端 (12 个模块 + 12 个测试文件)
-├── frontend/                 # 纯静态 PWA 前端 (5 个页面 + 4 个组件 + 音频/WS)
-├── scripts/case_art_closure/ # 剧本 JSON
-├── docs/superpowers/         # 设计文档 + 实施计划
-└── data/                     # SQLite 文件目录
+├── backend/                  # FastAPI 后端
+├── frontend/                 # 纯静态 PWA 前端
+├── scripts/                  # 内置剧本 + 脚本(证书/图标/密码/部署/QA)
+│   ├── case_art_closure/     # 内置剧本 ① 画室闭店
+│   └── case_minor_phone/     # 内置剧本 ② 未成年人手机
+└── docs/superpowers/         # 设计文档 + 实施计划
 ```
 
 ## 快速开始
@@ -33,52 +41,56 @@
 ### 1. 配置环境
 
 ```bash
-# 进入项目目录
 cd "C:/Project/python/消费者调解"
-
-# 创建虚拟环境
 python -m venv .venv
-.venv\Scripts\activate    # Windows
-# source .venv/bin/activate  # macOS/Linux
-
-# 安装依赖
+.venv\Scripts\activate          # Windows；macOS/Linux 用 source .venv/bin/activate
 cd backend
 pip install -r requirements.txt
+cp .env.example .env            # 然后编辑 .env
+```
 
-# 配置 API Key
-cp .env.example .env
-# 编辑 .env,填入 DASHSCOPE_API_KEY
+`backend/.env` 关键变量：
+
+| 变量 | 说明 |
+|---|---|
+| `DASHSCOPE_API_KEY` | 阿里云 DashScope Key（实时语音，必填） |
+| `ALI_WS_URL` | Qwen-Audio Realtime 的 WebSocket 地址 |
+| `SESSION_SECRET` | 会话 Cookie 的 HMAC 签名密钥（必填，随机长串） |
+| `ADMIN_USERNAME` | 管理员用户名（默认 `admin`） |
+| `ADMIN_PASSWORD_HASH` | 登录密码的 PBKDF2 散列 |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | AI 评分 / 剧本解析用（可选，任一为空即禁用） |
+
+生成管理员密码散列：
+
+```bash
+cd "C:/Project/python/消费者调解"
+.venv/Scripts/python.exe scripts/gen_password_hash.py <明文密码>
+# 将输出粘贴到 backend/.env 的 ADMIN_PASSWORD_HASH
 ```
 
 ### 2. 启动服务
 
 ```bash
-# 从 backend 目录启动(以 .env 所在目录为 cwd)
-cd backend
-uvicorn main:app --host 0.0.0.0 --port 8000
+cd "C:/Project/python/消费者调解/backend"
+PYTHONPATH="C:/Project/python/消费者调解" ../.venv/Scripts/python.exe \
+  -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
-**或者从项目根启动:**
-
-```bash
-cd "C:/Project/python/消费者调解"
-PYTHONPATH=. .venv/Scripts/python.exe -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
-```
-
-前端在同一服务,访问 `http://localhost:8000/`
+> 两个约束缺一不可：CWD 必须是 `backend/`（`.env` 与 SQLite 都相对 CWD 解析），
+> PYTHONPATH 必须是项目根（模块用 `from backend.xxx import` 包式导入）。缺任何一个都会启动失败。
 
 ### 3. 浏览器访问
 
-- 案例选择: `http://localhost:8000/`
-- 训练主屏: 选择案例后自动跳转
-- 历史: `http://localhost:8000/history.html`
-- 设置: `http://localhost:8000/settings.html`
+前端由同一 uvicorn 进程提供，访问 `http://localhost:8000/`（未登录自动跳转登录页）：
+首页选案例 → 进入训练主屏；历史 `history.html`；设置 `settings.html`。
 
 ## 移动端 PWA 安装
 
-1. 在手机浏览器访问后端 URL
-2. iOS Safari: 分享 → 添加到主屏幕
-3. Android Chrome: 菜单 → 添加到主屏幕
+1. 手机浏览器访问后端 URL（手机端 `getUserMedia` 需要 HTTPS）
+2. iOS Safari：分享 → 添加到主屏幕；Android Chrome：菜单 → 安装应用
+
+公网/局域网部署时，用 `python scripts/gen_https_cert.py` 生成自签证书，再以
+`--ssl-keyfile/--ssl-certfile --port 8443` 起 uvicorn；生产建议前置 nginx 终止 TLS。
 
 ## 开发
 
@@ -86,29 +98,29 @@ PYTHONPATH=. .venv/Scripts/python.exe -m uvicorn backend.main:app --host 0.0.0.0
 
 ```bash
 cd "C:/Project/python/消费者调解"
-PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -v
+PYTHONPATH=. .venv/Scripts/python.exe -m pytest backend/tests/ -q
 node --test "frontend/js/**/*.test.mjs"
 ```
 
-期望: 后端 56 passed,前端 54 passed
-
-> 前端测试**不能传目录**（`node --test frontend/js/components` 在本机 Node 24 上会把
-> 目录当成 CJS 入口解析，报 `Cannot find module`），必须用 glob 或显式文件路径。
+> 前端测试**不能传目录**（`node --test frontend/js/components` 在本机 Node 24 上会把目录当成
+> CJS 入口解析而报错），必须用 glob 或显式文件路径。
 
 ### 添加新剧本
 
-1. 在 `scripts/` 下创建 `<case_id>/` 目录
-2. 编写 `case.json` + `npcs/*.json` + `rounds.json`
-3. 重启后端
+1. 在 `scripts/<case_id>/` 下建目录：`case.json` + `npcs/{consumer,operator}.json`（两个 NPC 必须齐全）
+2. NPC 的 `system_prompt` 写全四段：`【立场】→【让步阶梯】→【硬底线】→【不许做的事】`，范例见 `scripts/case_art_closure/`
+3. 重启后端自动 seed 入库；或直接在设置页粘贴剧情、由 LLM 解析入库
+
+> ⚠️ `turn_detection` 必须配 `"server_vad"`。PTT 已随 v2 删除，配 `"manual"`（映射为关闭自动判停）会导致 NPC 完全不响应。
 
 ## 设计文档
 
-- 设计: `docs/superpowers/specs/2026-08-01-mediator-training-redesign.md`
-- 计划: `docs/superpowers/plans/2026-08-01-mediator-training.md`
+- 设计：`docs/superpowers/specs/`
+- 计划：`docs/superpowers/plans/`
 
 ## 部署到阿里云 ECS
 
-参考 `scripts/deploy_aliyun.sh`(占位,MVP 阶段手动部署)。
+参考 `scripts/deploy_aliyun.sh`。
 
 ## 常见问题
 
@@ -118,12 +130,12 @@ A: 在浏览器地址栏左侧的锁图标 → 重置权限 → 刷新页面。
 **Q: 训练页提示「麦克风不可用：当前页面不是安全上下文」?**
 A: 你用的是 `http://` 且非 `localhost`(例如局域网 IP)。浏览器只在 HTTPS 或 localhost 下
 提供麦克风接口,这是浏览器的硬性限制,不是权限问题。用 `scripts/gen_https_cert.py`
-生成自签证书后以 `--ssl-keyfile/--ssl-certfile --port 8443` 起 uvicorn,或从 localhost 访问。
-详见 `scripts/qa_manual.md` 的「服务器 / 远程访问」。
+生成自签证书,以 `--ssl-keyfile/--ssl-certfile --port 8443` 起 uvicorn,或从 localhost 访问。
 
 **Q: 改了 JS/CSS,刷新页面却还是旧界面?**
-A: 若有旧副本残留,长按刷新按钮选「清空缓存并硬性重新加载」,或用无痕窗口。
-后端已对静态资源统一发 `Cache-Control: no-cache`,正常情况下普通刷新即可拿到新版本。
+A: 后端已对静态资源统一发 `Cache-Control: no-cache`,正常情况下普通刷新即可拿到新版本。
+若仍有旧副本残留,长按刷新按钮选「清空缓存并硬性重新加载」,或用无痕窗口;
+安装成 PWA 的场景可在「设置 → 关于应用」里点「清除缓存」。
 
 **Q: NPC 没回应?**
 A: 依次检查:1) `.env` 中 `DASHSCOPE_API_KEY` 是否正确;2) 剧本里
@@ -139,9 +151,8 @@ A: 切换不再打断旧 NPC —— 它会把自己那句话说完，音频被�
 **Q: Python 3.10 提示 `additional_headers` 错误?**
 A: 这是 `websockets` 库在 asyncio 旧版的兼容问题。建议升级到 Python 3.11+ 或使用 `websockets>=12` + 正确的事件循环策略。
 
-## 范围外 (MVP)
+## 范围外（暂未实现）
 
-- 多剧本支持(目前只 1 个)
-- AI 训练评分报告
+- 多用户 / 注册（当前单管理员账号）
 - 视频输入
 - 多语言

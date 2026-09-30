@@ -1,6 +1,7 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase } from "../api.js";
+import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js";
 import { ensureAuthed } from "../auth-guard.js";
+import { APP_VERSION } from "../version.js";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
@@ -39,33 +40,48 @@ function renderShell() {
         <div id="import-preview" hidden></div>
       </section>
       <section class="settings__group">
+        <h3>案例库 · 剧本列表</h3>
+        <div class="case-list" id="case-list">加载中…</div>
+      </section>
+      <section class="settings__group">
         <h3>服务状态</h3>
         <div class="settings__item">
-          <span class="settings__label">后端 API</span>
+          <span class="settings__label">后端服务</span>
           <span class="settings__value" id="health-status">检查中...</span>
         </div>
         <div class="settings__item">
-          <span class="settings__label">API Key</span>
-          <span class="settings__value" id="api-key-status">检查中...</span>
+          <span class="settings__label">实时语音</span>
+          <span class="settings__value" id="voice-status">检查中...</span>
         </div>
-      </section>
-      <section class="settings__group">
-        <h3>本地缓存</h3>
         <div class="settings__item">
-          <span class="settings__label">Service Worker 缓存</span>
-          <button class="settings__btn settings__btn--danger" id="clear-cache" type="button">清空缓存</button>
+          <span class="settings__label">AI 评分</span>
+          <span class="settings__value" id="llm-status">检查中...</span>
         </div>
       </section>
       <section class="settings__group">
         <h3>关于应用</h3>
+        <p class="settings__about">调解员训练系统 —— 通过 AI NPC 实时语音角色扮演，训练消费纠纷调解技能。</p>
+        <div class="settings__item">
+          <span class="settings__label">应用名称</span>
+          <span class="settings__value">调解员训练系统</span>
+        </div>
         <div class="settings__item">
           <span class="settings__label">版本</span>
-          <span class="settings__value">2.0.0 MVP</span>
+          <span class="settings__value">${APP_VERSION}</span>
         </div>
         <div class="settings__item">
-          <span class="settings__label">实时语音</span>
-          <span class="settings__value">阿里云 Qwen-Audio</span>
+          <span class="settings__label">实时语音引擎</span>
+          <span class="settings__value">阿里云 Qwen-Audio Realtime</span>
         </div>
+        <div class="settings__item">
+          <span class="settings__label">AI 评分引擎</span>
+          <span class="settings__value">LLM 文本评审</span>
+        </div>
+        <div class="settings__item">
+          <span class="settings__label">本地缓存</span>
+          <button class="settings__btn settings__btn--danger" id="clear-cache" type="button">清除缓存</button>
+        </div>
+        <p class="settings__disclaimer">仅用于模拟训练，不构成法律建议。</p>
       </section>
       <section class="settings__group">
         <h3>账号</h3>
@@ -78,25 +94,165 @@ function renderShell() {
   `;
 }
 
+function markStatus(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.add(ok ? "settings__value--ok" : "settings__value--error");
+}
+
 async function checkHealth() {
-  const $status = document.getElementById("health-status");
   try {
-    // [server-dev 补丁] 子路径部署兼容
-    const base = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
-    const response = await fetch(`${base}/api/health`);
-    if (!response.ok) throw new Error(String(response.status));
-    $status.textContent = "正常";
-    $status.classList.add("settings__value--ok");
+    const data = await health();
+    markStatus("health-status", "正常", true);
+    markStatus("voice-status", data.dashscope_configured ? "已配置" : "未配置", data.dashscope_configured);
+    markStatus("llm-status", data.llm_configured ? "已配置" : "未配置", data.llm_configured);
   } catch (err) {
-    $status.textContent = "异常";
-    $status.classList.add("settings__value--error");
+    markStatus("health-status", "异常", false);
+    markStatus("voice-status", "未知", false);
+    markStatus("llm-status", "未知", false);
   }
 }
 
-function checkApiKey() {
-  const $status = document.getElementById("api-key-status");
-  $status.textContent = "已由后端配置";
-  $status.classList.add("settings__value--ok");
+function formatDate(sqliteTs) {
+  if (!sqliteTs) return "—";
+  const m = String(sqliteTs).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : String(sqliteTs);
+}
+
+function caseItem(c) {
+  const isSeed = c.source === "seed";
+  const badge = isSeed
+    ? '<span class="case-chip case-chip--seed">内置</span>'
+    : '<span class="case-chip case-chip--imported">上传</span>';
+  const tagsHtml = (c.tags || []).length
+    ? `<span class="case-chip">${escapeHtml(c.tags.join(" · "))}</span>`
+    : "";
+  return `
+    <div class="case-list__item">
+      <div class="case-list__main">
+        <div class="case-list__title">${escapeHtml(c.title)}${badge}</div>
+        <div class="case-list__summary">${escapeHtml(c.summary)}</div>
+        <div class="case-list__meta">
+          <span>${isSeed ? "内置剧本" : "上传人：" + escapeHtml(c.uploaded_by || "—")}</span>
+          <span>更新 ${formatDate(c.updated_at || c.created_at)}</span>
+          ${tagsHtml}
+        </div>
+      </div>
+      <div class="case-list__actions">
+        <button class="case-list__btn" data-action="view" data-case-id="${escapeAttr(c.case_id)}" type="button">查看</button>
+        <button class="case-list__btn case-list__btn--danger" data-action="delete" data-case-id="${escapeAttr(c.case_id)}" data-title="${escapeAttr(c.title)}" type="button">删除</button>
+      </div>
+    </div>`;
+}
+
+async function renderCaseList() {
+  const el = document.getElementById("case-list");
+  if (!el) return;
+  try {
+    const cases = await listCases();
+    if (!cases.length) {
+      el.innerHTML = '<div class="case-list__empty">暂无剧本</div>';
+      return;
+    }
+    el.innerHTML = cases.map(caseItem).join("");
+    el.querySelectorAll('[data-action="view"]').forEach((btn) =>
+      btn.addEventListener("click", () => openView(btn.dataset.caseId)));
+    el.querySelectorAll('[data-action="delete"]').forEach((btn) =>
+      btn.addEventListener("click", () => openDeleteConfirm(btn.dataset.caseId, btn.dataset.title)));
+  } catch (err) {
+    el.innerHTML = '<div class="case-list__empty">加载失败，请刷新重试</div>';
+  }
+}
+
+// ---------- 弹窗(设置页内复用) ----------
+
+function makeModal({ title, bodyHtml, actions }) {
+  const overlay = document.createElement("div");
+  overlay.className = "settings-modal";
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+
+  const dialog = document.createElement("div");
+  dialog.className = "settings-modal__dialog";
+
+  const head = document.createElement("h3");
+  head.className = "settings-modal__title";
+  head.textContent = title;
+
+  const body = document.createElement("div");
+  body.className = "settings-modal__body";
+  body.innerHTML = bodyHtml;
+
+  const act = document.createElement("div");
+  act.className = "settings-modal__actions";
+  for (const a of actions) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = a.kind === "confirm" ? "settings-modal__confirm" : "settings-modal__cancel";
+    btn.textContent = a.label;
+    btn.addEventListener("click", () => {
+      overlay.remove();
+      if (typeof a.onClick === "function") a.onClick();
+    });
+    act.appendChild(btn);
+  }
+
+  dialog.append(head, body, act);
+  overlay.appendChild(dialog);
+  document.body.appendChild(overlay);
+}
+
+async function openView(caseId) {
+  let detail;
+  try {
+    detail = await getCase(caseId);
+  } catch (err) {
+    makeModal({ title: "加载失败", bodyHtml: "<p>无法读取剧本详情。</p>", actions: [{ label: "关闭", kind: "cancel" }] });
+    return;
+  }
+  const isSeed = detail.source === "seed";
+  const npcBlocks = (detail.npcs || []).map((n) => `
+    <div class="case-view__npc">
+      <div class="case-view__npc-head">${escapeHtml(n.role_label || n.npc_id)} · ${escapeHtml(n.name)}</div>
+      <div class="case-view__field"><span>初始诉求</span>${escapeHtml(n.initial_demand || "—")}</div>
+      <div class="case-view__field"><span>硬底线</span>${escapeHtml(n.bottom_line || "—")}</div>
+    </div>`).join("");
+  const meta = `
+    <div class="case-view__row"><span>难度</span>${escapeHtml(detail.difficulty_label)}</div>
+    <div class="case-view__row"><span>预计时长</span>${detail.estimated_minutes} 分钟</div>
+    <div class="case-view__row"><span>标签</span>${(detail.tags || []).length ? escapeHtml(detail.tags.join("、")) : "—"}</div>
+    <div class="case-view__row"><span>来源</span>${isSeed ? "内置剧本" : "上传"}</div>
+    <div class="case-view__row"><span>上传人</span>${escapeHtml(detail.uploaded_by || (isSeed ? "内置" : "—"))}</div>
+    <div class="case-view__row"><span>更新时间</span>${formatDate(detail.updated_at)}</div>`;
+  makeModal({
+    title: detail.title,
+    bodyHtml: `
+      <p class="case-view__summary">${escapeHtml(detail.summary)}</p>
+      <div class="case-view__meta">${meta}</div>
+      <h4 class="case-view__sub">双方角色</h4>
+      ${npcBlocks}`,
+    actions: [{ label: "关闭", kind: "cancel" }],
+  });
+}
+
+function openDeleteConfirm(caseId, title) {
+  makeModal({
+    title: "删除剧本？",
+    bodyHtml: `<p>确定删除「<strong>${escapeHtml(title)}</strong>」吗？删除后不可恢复。</p>
+      <p class="case-view__hint">内置剧本会在下次服务重启时自动重新导入。</p>`,
+    actions: [
+      { label: "取消", kind: "cancel" },
+      { label: "删除", kind: "confirm", onClick: () => doDelete(caseId) },
+    ],
+  });
+}
+
+async function doDelete(caseId) {
+  try {
+    await deleteCase(caseId);
+    await renderCaseList();
+  } catch (err) {
+    makeModal({ title: "删除失败", bodyHtml: "<p>无法删除该剧本，请稍后再试。</p>", actions: [{ label: "关闭", kind: "cancel" }] });
+  }
 }
 
 async function clearCache() {
@@ -255,7 +411,7 @@ async function init() {
   if (!ok) return;
   $app.innerHTML = renderShell();
   await checkHealth();
-  checkApiKey();
+  renderCaseList();
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("logout-btn").addEventListener("click", async () => {
     await logout();

@@ -177,8 +177,8 @@ class CaseLoader:
             "non_negotiables": npc.non_negotiables,
         }
 
-    def upsert_config(self, case: CaseConfig, source: str) -> None:
-        """把 CaseConfig 写入 DB(幂等覆盖 + 先删旧 NPC)。"""
+    def upsert_config(self, case: CaseConfig, source: str, uploaded_by: Optional[str] = None) -> None:
+        """把 CaseConfig 写入 DB(幂等覆盖 + 先删旧 NPC)。uploaded_by 为上传人(seed 时为 None)。"""
         npcs = [self._npc_to_payload(n) for n in case.npcs.values()]
         upsert_case(
             case_id=case.case_id,
@@ -190,6 +190,7 @@ class CaseLoader:
             tags=case.tags,
             source=source,
             npcs=npcs,
+            uploaded_by=uploaded_by,
         )
 
     # ---------- 种子导入 ----------

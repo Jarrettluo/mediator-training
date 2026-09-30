@@ -68,7 +68,7 @@ def test_full_flow_create_session(sample_case_config, authed_client):
         # 1. 健康检查
         r = client.get("/api/health")
         assert r.status_code == 200
-        assert r.json() == {"status": "ok"}
+        assert r.json()["status"] == "ok"
 
         # 2. 创建 session
         r = client.post("/api/sessions", json={"case_id": "case_test"})

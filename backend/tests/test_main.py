@@ -53,11 +53,14 @@ def mock_session_manager(sample_case_config, mock_settings, tmp_path, monkeypatc
 
 
 def test_health_endpoint():
-    """/api/health 应返回 ok"""
+    """/api/health 应返回 ok 及组件配置状态"""
     client = TestClient(app)
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    body = r.json()
+    assert body["status"] == "ok"
+    assert isinstance(body["dashscope_configured"], bool)
+    assert isinstance(body["llm_configured"], bool)
 
 
 def test_login_page_served_publicly():
@@ -69,18 +72,24 @@ def test_login_page_served_publicly():
 
 
 def test_list_cases(authed_client):
-    """/api/cases 应返回案例列表"""
-    with patch.object(cl_module.CaseLoader, "list_all", return_value=[
-        MagicMock(case_id="c1", title="测试1", summary="x", difficulty="beginner",
-                  difficulty_label="初级", estimated_minutes=10, tags=[], rounds=[],
-                  npcs={})
-    ]):
+    """/api/cases 应返回案例列表(含来源/上传人/更新时间元信息)"""
+    row = {
+        "case_id": "c1", "title": "测试1", "summary": "x", "difficulty": "beginner",
+        "difficulty_label": "初级", "estimated_minutes": 10, "tags": ["a"],
+        "source": "seed", "uploaded_by": None,
+        "created_at": "2026-09-30 00:00:00", "updated_at": "2026-09-30 00:00:00",
+        "npcs": [{"name": "王女士"}],
+    }
+    with patch.object(main_module, "list_cases_from_db", return_value=[row]):
         client = authed_client
         r = client.get("/api/cases")
         assert r.status_code == 200
         data = r.json()
         assert len(data) == 1
         assert data[0]["case_id"] == "c1"
+        assert data[0]["source"] == "seed"
+        assert data[0]["uploaded_by"] is None
+        assert data[0]["npc_names"] == ["王女士"]
 
 
 def test_create_session(sample_case_config, authed_client):
