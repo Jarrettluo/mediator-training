@@ -1,13 +1,22 @@
 {
+  "id": "./",
   "name": "调解员训练",
   "short_name": "调解训练",
   "description": "基于阿里云 Qwen-Audio 的多人语音角色扮演调解训练",
+  "lang": "zh-CN",
+  "dir": "ltr",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "theme_color": "#1d4ed8",
   "background_color": "#f5f7fb",
   "icons": [
+    {
+      "src": "assets/icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
     {
       "src": "assets/icons/icon-192.png",
       "sizes": "192x192",

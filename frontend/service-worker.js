@@ -1,5 +1,5 @@
 // 简易 PWA Service Worker - 缓存首屏资源
-const CACHE_VERSION = "mediator-training-v2-034";
+const CACHE_VERSION = "mediator-training-v2-035";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -9,6 +9,9 @@ const PRECACHE_URLS = [
   "./history-detail.html",
   "./settings.html",
   "./manifest.json",
+  "./assets/icons/icon-180.png",
+  "./assets/icons/icon-192.png",
+  "./assets/icons/icon-512.png",
   "./css/theme.css",
   "./css/components.css",
   "./audio-worklet-processor.js",

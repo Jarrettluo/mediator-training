@@ -79,5 +79,5 @@ def make_png(path: str, size: int) -> None:
     print(f"wrote {path} ({os.path.getsize(path)} bytes, {size}x{size})")
 
 
-for s in (192, 512):
+for s in (180, 192, 512):  # 180 = iOS apple-touch-icon 标准;192/512 = Android
     make_png(os.path.join(OUT_DIR, f"icon-{s}.png"), s)
