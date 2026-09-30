@@ -198,20 +198,20 @@ async def create_session(req: CreateSessionReq):
         ws_url=settings.ali_ws_url,
     )
     # 创建 session row in DB
-    create_session_row(session_id, req.case_id)
+    await asyncio.to_thread(create_session_row, session_id, req.case_id)
     return {"session_id": session_id}
 
 
 @app.get("/api/history", dependencies=[Depends(require_auth)])
 async def api_list_history(limit: int = 50):
     """列出训练历史"""
-    return list_history(limit)
+    return await asyncio.to_thread(list_history, limit)
 
 
 @app.get("/api/history/{session_id}", dependencies=[Depends(require_auth)])
 async def api_get_history(session_id: str):
     """获取单条历史详情"""
-    detail = get_history(session_id)
+    detail = await asyncio.to_thread(get_history, session_id)
     if not detail:
         raise HTTPException(404, "not found")
     return detail
@@ -271,12 +271,13 @@ class ActiveSession:
             role_label = npc_id
         else:
             role_label = "mediator"
-        self.log.append(TranscriptEntry(
+        entry = TranscriptEntry(
             round=1,
             role=role_label,
             text=text,
             npc_id=npc_id,
-        ))
+        )
+        await asyncio.to_thread(self.log.append, entry)
         if hasattr(self, "_ws_send"):
             await self._ws_send({
                 "type": "transcript",
@@ -402,7 +403,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
             elif msg_type == "end_session":
                 # 先确认告诉客户端"已结束",再异步清理 NPCs,避免 Aliyun 关闭
                 # 卡住导致用户觉得结束按钮没反应。
-                log.freeze(1)
+                await asyncio.to_thread(log.freeze, 1)
                 await ws.send_json({"type": "session_ended"})
                 asyncio.create_task(_safe_end(session_id, session_manager))
                 break
