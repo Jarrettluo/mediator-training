@@ -1,0 +1,95 @@
+/* 用户详情页 —— 与 admin.css / theme.css 同色系。
+   头像(.avatar)与徽章(.badge)复用 admin.css；评分条复用 history.css。 */
+
+.user-detail {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px var(--space-md) 40px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 顶栏返回箭头（与 top-bar__btn 同风格，作为标题前导图标） */
+.ud-back {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-radius: 11px;
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.ud-back:active { opacity: 0.7; }
+
+/* 资料卡 */
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-head { display: flex; align-items: flex-start; gap: 14px; }
+.profile-head__info { flex: 1; min-width: 0; }
+.profile-head__name { font-size: var(--text-lg); font-weight: 700; }
+.profile-head__sub { margin-top: 4px; color: var(--text-secondary); font-size: var(--text-sm); }
+.profile-head__badges { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.profile-kv span { display: block; color: var(--text-muted); font-size: var(--text-xs); }
+.profile-kv b { display: block; margin-top: 2px; font-size: var(--text-sm); font-weight: 700; word-break: break-all; }
+
+.profile-actions { display: flex; flex-direction: column; gap: 10px; }
+
+.ud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.ud-btn--primary { color: #fff; background: var(--color-primary); }
+.ud-btn--ghost { color: var(--color-primary); background: var(--color-primary-soft); border: 1px solid rgba(37, 99, 235, 0.2); }
+.ud-btn--danger { color: var(--color-mic); background: var(--color-mic-soft); border: 1px solid rgba(220, 38, 38, 0.18); }
+.ud-btn--success { color: var(--color-consumer); background: var(--color-consumer-soft); border: 1px solid rgba(15, 118, 110, 0.2); }
+.ud-btn:disabled { opacity: 0.5; }
+
+.profile-note { color: var(--text-muted); font-size: var(--text-xs); text-align: center; padding: 8px 0; }
+
+/* 操作历史案例标题 */
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.section-title .count { color: var(--text-muted); font-weight: 600; font-size: var(--text-xs); }

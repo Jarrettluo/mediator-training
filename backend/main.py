@@ -708,3 +708,15 @@ if FRONTEND_DIR.is_dir():
     @app.get("/login.html")
     async def login_page():
         return FileResponse(FRONTEND_DIR / "login.html")
+
+    @app.get("/register.html")
+    async def register_page():
+        return FileResponse(FRONTEND_DIR / "register.html")
+
+    @app.get("/admin.html")
+    async def admin_page():
+        return FileResponse(FRONTEND_DIR / "admin.html")
+
+    @app.get("/user-detail.html")
+    async def user_detail_page():
+        return FileResponse(FRONTEND_DIR / "user-detail.html")
