@@ -350,8 +350,8 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
         await ws.close()
         return
 
-    # 构建会话上下文
-    log = TranscriptLog(session_id)
+    # 构建会话上下文（回填已有转写，让重连后切换摘要仍带上下文）
+    log = await TranscriptLog.restore(session_id)
     router = AudioRouter(session.npc_sessions)
     ctx = ActiveSession(session, log, router)
 

@@ -1,9 +1,10 @@
 """共享对话日志 - 内存 + SQLite 双写"""
+import asyncio
 import time
 from dataclasses import dataclass, field
 from typing import Optional
 
-from backend.db import append_transcript, end_session
+from backend.db import append_transcript, end_session, get_session_transcript
 
 
 @dataclass
@@ -35,6 +36,20 @@ class TranscriptLog:
             text=entry.text,
             npc_id=entry.npc_id,
         )
+
+    @classmethod
+    async def restore(cls, session_id: str) -> "TranscriptLog":
+        """从 SQLite 回填历史转写(重连时恢复切换摘要上下文)。"""
+        rows = await asyncio.to_thread(get_session_transcript, session_id)
+        log = cls(session_id)
+        for row in rows:
+            log.entries.append(TranscriptEntry(
+                round=row["round"],
+                role=row["role"],
+                text=row["text"],
+                npc_id=row["npc_id"],
+            ))
+        return log
 
     def get_summary_for_npc(self, npc_id: str, max_entries: int = 20) -> str:
         """生成该 NPC 未听过的对话摘要。

@@ -36,6 +36,7 @@ let npcs = [];
 let npcSpeaking = false;   // response.created → response.done
 let resumeTimer = null;    // 播放排空后延迟 500ms 恢复，避开余音
 let asrText = "";          // 调解员回显区当前累积的文本
+let initialized = false;   // 首次 session_started 才建 UI/播蒙层，重连跳过
 
 const RESUME_DELAY_MS = 500;
 
@@ -162,9 +163,19 @@ function bindWSHandlers() {
   ws.on("session_started", (msg) => {
     document.getElementById("case-title").textContent = msg.case.title;
     npcs = msg.npcs;
-    buildSwitcher();
-    activateNpc(npcs[0].npc_id);
-    showStartOverlay();
+    if (!initialized) {
+      initialized = true;
+      buildSwitcher();
+      activateNpc(npcs[0].npc_id);
+      showStartOverlay();
+    } else {
+      // 重连:不重建 UI、不重放蒙层,只把后端路由恢复到当前激活 NPC
+      if (state.active) {
+        ws.send({ type: "activate_npc", npc: state.active });
+      }
+      player.setMuted(false);
+      updateGate();
+    }
   });
 
   ws.on("npc_activated", (msg) => {
