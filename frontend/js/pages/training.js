@@ -41,6 +41,9 @@ let npcSpeaking = false;   // response.created → response.done
 let resumeTimer = null;    // 播放排空后延迟 500ms 恢复，避开余音
 let asrText = "";          // 调解员回显区当前累积的文本
 let initialized = false;   // 首次 session_started 才建 UI/播蒙层，重连跳过
+let npcErrorTimer = null;  // npc_error 后延迟 end_session 的定时器引用,teardown 时清理
+let leaving = false;       // 已决定离开本页,防多次跳转
+let tornDown = false;      // teardown 幂等
 
 const RESUME_DELAY_MS = 500;
 
@@ -57,6 +60,36 @@ function showToast(msg) {
   $toast.textContent = msg;
   document.body.appendChild($toast);
   setTimeout(() => $toast.remove(), 2000);
+}
+
+// ============ 结束/断线/收尾 ============
+
+function teardown() {
+  if (tornDown) return;
+  tornDown = true;
+  if (npcErrorTimer) { clearTimeout(npcErrorTimer); npcErrorTimer = null; }
+  if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
+  try { capture.stop(); } catch (e) { console.error("[teardown] capture.stop:", e); }
+  try { player.close(); } catch (e) { console.error("[teardown] player.close:", e); }
+  try { ws.close(); } catch (e) { console.error("[teardown] ws.close:", e); }
+}
+
+function leaveToHome() {
+  if (leaving) return;
+  leaving = true;
+  teardown();
+  window.location.href = "./index.html";
+}
+
+function endTraining() {
+  // 结束不依赖 WS 往返：能发则发 end_session（后端回 session_ended 走正常跳转），
+  // 发不出去或收不到回执时直接/兜底回首页。
+  if (ws.isOpen()) {
+    ws.send({ type: "end_session" });
+    setTimeout(leaveToHome, 2500); // 兜底：WS 半死收不到 session_ended 时强制离开
+  } else {
+    leaveToHome();
+  }
 }
 
 // ============ 半双工门控 ============
@@ -109,7 +142,7 @@ function initComponents() {
   document.getElementById("mic-host").replaceWith(micBar.element);
 
   exitModal = new ExitModal({
-    onConfirm: () => ws.send({ type: "end_session" }),
+    onConfirm: () => endTraining(),
   });
   document.body.appendChild(exitModal.element);
 
@@ -240,15 +273,27 @@ function bindWSHandlers() {
   });
 
   ws.on("session_ended", () => {
-    ws.close(); // 已结束：停掉 WS，避免导航完成前再触发重连刷日志
-    window.location.href = "./index.html";
+    leaveToHome(); // 正常结束路径
   });
 
-  ws.on("error", (msg) => showToast("连接异常：" + msg.message));
+  ws.on("error", () => {
+    // 连接中断（含 session not found / 网络断开）：终端态，引导回首页。
+    showToast("连接已中断，正在返回首页");
+    capture.setPaused(true);
+    player.setMuted(true);
+    setTimeout(leaveToHome, 1200);
+  });
 
   ws.on("npc_error", (msg) => {
     showToast(`连接中断：${msg.message || "语音服务"}，训练即将结束`);
-    setTimeout(() => { ws.send({ type: "end_session" }); }, 1200);
+    // 立即冻结上传/播放，避免断线后继续往上游喂音频（1.2s 后收尾,定时器可被 teardown 清理）
+    capture.setPaused(true);
+    player.setMuted(true);
+    if (npcErrorTimer) clearTimeout(npcErrorTimer);
+    npcErrorTimer = setTimeout(() => {
+      npcErrorTimer = null;
+      endTraining();
+    }, 1200);
   });
 }
 
@@ -332,6 +377,9 @@ function showStartOverlay() {
   btn.addEventListener("click", async () => {
     btn.disabled = true;
     btn.textContent = "正在启动…";
+    // 同一段用户手势里同步唤醒「播放」AudioContext —— iOS 上后建会停在
+    // suspended 导致 NPC 无声。capture.start() 也吃这段手势（见下）。
+    player.ensureRunning().catch((e) => console.error("[start] ensureRunning:", e));
     try {
       // capture.start() 的第一段是同步的（建 context + resume），
       // 所以这里必须在 await 之前就进入它 —— 不能先 await 别的东西。
@@ -381,6 +429,9 @@ async function init() {
   bindWSHandlers();
   bindExitButton();
   ws.connect();
+  // 页面卸载/切后台时收尾：停麦克风、关播放与 WS，
+  // 避免断网或误关标签页时 mic 持续发热 + 上游 WS 连接滞留。
+  window.addEventListener("pagehide", teardown);
 }
 
 init();

@@ -84,3 +84,20 @@ test("stopAllAudio notifies onAudioCut only when something was cut", () => {
   p.stopAllAudio();
   assert.equal(cuts, 1);
 });
+
+test("ensureRunning resumes a suspended context", async () => {
+  const p = new AudioPlayer();
+  let resumed = false;
+  p._ctx = { state: "suspended", resume: async () => { resumed = true; } };
+  await p.ensureRunning();
+  assert.equal(resumed, true);
+});
+
+test("close stops audio and drops the context", async () => {
+  const p = new AudioPlayer();
+  let closed = false;
+  p._ctx = { state: "running", currentTime: 0, close: async () => { closed = true; } };
+  await p.close();
+  assert.equal(p._ctx, null);
+  assert.equal(closed, true);
+});

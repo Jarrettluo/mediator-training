@@ -30,12 +30,42 @@ export class AudioPlayer {
     return performance.now() - this._lastPlaybackEndAt;
   }
 
-  playAudio(base64Audio) {
-    if (this._isMuted) return;
+  /** 确保 AudioContext 存在且处于 running。
+   *
+   * iOS Safari 上若不在用户手势同步段里创建，context 会停在 suspended
+   * 导致无声。在「开始谈话」手势里调用可一次到位；其余场景异步兜底。
+   */
+  async ensureRunning() {
     if (!this._ctx) {
       this._ctx = new AudioContext({ sampleRate: this.sampleRate });
       this._nextPlayTime = 0;
     }
+    if (this._ctx.state === "suspended") {
+      try {
+        await this._ctx.resume();
+      } catch (e) {
+        console.error("[player] resume failed:", e);
+      }
+    }
+  }
+
+  /** 释放 AudioContext(页面卸载/结束会话时),避免连接泄漏。 */
+  async close() {
+    this.stopAllAudio();
+    if (this._ctx) {
+      try {
+        await this._ctx.close();
+      } catch (e) {
+        console.error("[player] close failed:", e);
+      }
+      this._ctx = null;
+    }
+  }
+
+  playAudio(base64Audio) {
+    if (this._isMuted) return;
+    // 不 await:同步段先建好 ctx,resume 异步生效,不阻塞后续调度
+    this.ensureRunning();
     const binary = atob(base64Audio);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);

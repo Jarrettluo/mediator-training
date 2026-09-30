@@ -125,30 +125,37 @@ test("send() 在连接就绪时原样发出 JSON", () => {
   assert.deepEqual(JSON.parse(socket.sent[0]), { type: "activate_npc", npc: "operator" });
 });
 
-test("收到 session not found 后 onclose 不再重连", () => {
+test("收到 session not found 后 onclose 不派发终端态", () => {
   const { ws, socket } = connected();
+  const errors = [];
+  ws.on("error", (m) => errors.push(m.message));
   push(socket, { type: "error", message: "session not found" });
   socket.onclose();
-  // 没重连的标志：模块里 lastSocket 仍是同一只假 socket
-  assert.equal(lastSocket, socket);
+  // session not found 已由 onmessage 派发一次 error；onclose 不应再补一条「连接中断」
+  assert.deepEqual(errors, ["session not found"]);
 });
 
-test("手动 close() 后 onclose 不再重连", () => {
+test("手动 close() 后 onclose 不派发终端态", () => {
   const { ws, socket } = connected();
+  const errors = [];
+  ws.on("error", (m) => errors.push(m.message));
   ws.close();
   socket.onclose();
-  assert.equal(lastSocket, socket);
+  assert.deepEqual(errors, []);
 });
 
-test("普通 onclose 仍会按退避重连（终态除外）", () => {
-  const realSetTimeout = globalThis.setTimeout;
-  globalThis.setTimeout = (fn) => { fn(); return 0; }; // 立即触发，省去 1s 退避等待
-  try {
-    const { socket } = connected();
-    const before = lastSocket;
-    socket.onclose();
-    assert.notEqual(before, lastSocket); // 生成了新 socket = 发生重连
-  } finally {
-    globalThis.setTimeout = realSetTimeout;
-  }
+test("普通 onclose 派发一次「连接中断」终端态", () => {
+  const { ws, socket } = connected();
+  const errors = [];
+  ws.on("error", (m) => errors.push(m.message));
+  socket.onclose();
+  socket.onclose(); // 第二次应不再派发
+  assert.deepEqual(errors, ["连接中断"]);
+});
+
+test("isOpen() 反映连接是否就绪", () => {
+  const { ws, socket } = connected();
+  assert.equal(ws.isOpen(), false); // readyState 仍是 0
+  socket.readyState = 1;            // WebSocket.OPEN
+  assert.equal(ws.isOpen(), true);
 });

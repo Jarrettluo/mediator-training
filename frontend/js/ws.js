@@ -1,4 +1,8 @@
-// WebSocket 客户端
+// WebSocket 客户端 —— 断线快速失败，不自动重连。
+//
+// 任何「连接中断」只向上派发一次 {type:"error"} 终端态，由 training.js
+// 冻结上传/播放并引导回首页。手动 close() 或后端确认「session not found」
+// 时不派发（正常收尾）。
 export class TrainingWS {
   constructor(sessionId) {
     this.sessionId = sessionId;
@@ -15,21 +19,16 @@ export class TrainingWS {
       session_ended: [],
       error: [],
     };
-    this.reconnectAttempts = 0;
-    this.maxReconnect = 3;
-    // 终态标记：手动 close() 或收到「session not found」后置真，onclose 不再重连。
-    // 否则已结束/过期的会话页会无限重连刷日志（onopen 每次都清空计数，退避上限形同虚设）。
-    this._closed = false;
+    this._closed = false;        // 主动 close() 或会话已不存在 → onclose 不再派发终端态
+    this._terminalSent = false;  // 连接中断终端态只派发一次
   }
 
   connect() {
-    if (this._closed) return; // 终态：不再发起新连接
-    // [server-dev 补丁] 子路径部署兼容:WS 前缀同样从页面路径推导(根部署得到空串)
+    if (this._closed) return; // 终态：不再发起连接
     const base = (window.location.pathname || "/").replace(/[^/]*$/, "").replace(/\/$/, "");
     const url = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}${base}/ws/${this.sessionId}`;
     this.ws = new WebSocket(url);
     this.ws.onopen = () => {
-      this.reconnectAttempts = 0;
       console.log("WS connected");
     };
     this.ws.onmessage = (e) => {
@@ -43,7 +42,7 @@ export class TrainingWS {
         console.error("WS parse error:", err, "raw:", e.data);
         return;
       }
-      // 会话已不存在（结束 / 服务器重启丢会话）：终态，不再重连
+      // 会话已不存在（结束 / 服务器重启丢会话）：终态，走 error 派发一次
       if (msg.type === "error" && msg.message === "session not found") {
         this._closed = true;
       }
@@ -51,20 +50,16 @@ export class TrainingWS {
     };
     this.ws.onerror = (e) => console.error("WS error:", e);
     this.ws.onclose = () => {
-      if (this._closed) return; // 终态不重连
+      if (this._closed) return; // 主动收尾，不告警
       console.log("WS closed");
-      this._attemptReconnect();
+      this._emitTerminal();
     };
   }
 
-  _attemptReconnect() {
-    if (this.reconnectAttempts >= this.maxReconnect) {
-      this._dispatch({ type: "error", message: "WebSocket 重连失败" });
-      return;
-    }
-    const delay = Math.pow(2, this.reconnectAttempts) * 1000;
-    this.reconnectAttempts++;
-    setTimeout(() => this.connect(), delay);
+  _emitTerminal() {
+    if (this._terminalSent) return;
+    this._terminalSent = true;
+    this._dispatch({ type: "error", message: "连接中断" });
   }
 
   _dispatch(msg) {
@@ -87,8 +82,12 @@ export class TrainingWS {
     }
   }
 
+  isOpen() {
+    return !!(this.ws && this.ws.readyState === WebSocket.OPEN);
+  }
+
   send(data) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+    if (this.isOpen()) {
       this.ws.send(JSON.stringify(data));
     } else {
       console.warn("WS not open, dropping message:", data);
@@ -96,7 +95,13 @@ export class TrainingWS {
   }
 
   close() {
-    this._closed = true; // 主动关闭后不自动重连
-    if (this.ws) this.ws.close();
+    this._closed = true; // 主动关闭后不派发终端态
+    if (this.ws) {
+      try {
+        this.ws.close();
+      } catch (e) {
+        console.warn("WS close error:", e);
+      }
+    }
   }
 }
