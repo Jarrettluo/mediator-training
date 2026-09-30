@@ -168,3 +168,15 @@ async def test_inactive_npc_audio_is_still_dropped(active_session_ctx):
     await ctx._on_npc_audio("consumer", "AAAA")
 
     assert [m for m in sent if m["type"] == "audio_chunk"] == []
+
+
+@pytest.mark.asyncio
+async def test_finalize_session_freezes_log_and_ends():
+    """断开/结束时统一 freeze 并关闭上游连接。"""
+    log = MagicMock()
+    log.freeze = MagicMock()
+    with patch.object(main_module.session_manager, "end", new=AsyncMock()) as mock_end:
+        await main_module._finalize_session("sess_x", log)
+
+    log.freeze.assert_called_once_with(1)
+    mock_end.assert_awaited_once_with("sess_x")

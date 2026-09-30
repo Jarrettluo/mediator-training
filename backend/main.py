@@ -50,6 +50,15 @@ async def _safe_end(session_id: str, sm: SessionManager) -> None:
         logger.exception(f"Session {session_id} end() error: {e}")
 
 
+async def _finalize_session(session_id: str, log: TranscriptLog) -> None:
+    """结束会话(主动或断开):标记 history 结束 + 关闭上游连接。幂等、best-effort。"""
+    try:
+        await asyncio.to_thread(log.freeze, 1)
+    except Exception as e:
+        logger.warning(f"freeze failed for {session_id}: {e}")
+    await _safe_end(session_id, session_manager)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -412,9 +421,11 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 await ws.send_json({"type": "pong"})
 
     except WebSocketDisconnect:
-        logger.info(f"WebSocket disconnected for {session_id}")
+        logger.info(f"WebSocket disconnected for {session_id}, finalizing session")
+        await _finalize_session(session_id, log)
     except Exception as e:
         logger.exception(f"WebSocket error: {e}")
+        await _finalize_session(session_id, log)
 
 
 # ============ 静态文件(前端) ============
