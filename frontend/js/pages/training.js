@@ -230,6 +230,11 @@ function bindWSHandlers() {
   });
 
   ws.on("error", (msg) => showToast("连接异常：" + msg.message));
+
+  ws.on("npc_error", (msg) => {
+    showToast(`连接中断：${msg.message || "语音服务"}，训练即将结束`);
+    setTimeout(() => { ws.send({ type: "end_session" }); }, 1200);
+  });
 }
 
 /** 消息落库 + 分流：正在看 → 渲染气泡；没在看 → 计未读 + 更新预览。 */

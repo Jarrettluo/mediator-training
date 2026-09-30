@@ -180,3 +180,13 @@ async def test_finalize_session_freezes_log_and_ends():
 
     log.freeze.assert_called_once_with(1)
     mock_end.assert_awaited_once_with("sess_x")
+
+
+@pytest.mark.asyncio
+async def test_npc_disconnect_notifies_frontend(active_session_ctx):
+    """上游语音断线应给前端下发 npc_error。"""
+    ctx, sent = active_session_ctx
+
+    await ctx._on_npc_disconnect("consumer")
+
+    assert {"type": "npc_error", "npc": "consumer", "message": "语音服务连接中断"} in sent

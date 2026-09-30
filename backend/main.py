@@ -253,6 +253,7 @@ class ActiveSession:
             npc.client._callbacks["on_transcript_partial"] = lambda role, delta, _npc_id=npc_id: self._on_npc_transcript_delta(_npc_id, role, delta)
             npc.client._callbacks["on_response_started"] = lambda response_id, _npc_id=npc_id: self._on_npc_response_started(_npc_id, response_id)
             npc.client._callbacks["on_response_done"] = lambda _npc_id=npc_id: self._on_npc_response_done(_npc_id)
+            npc.client._callbacks["on_disconnect"] = lambda _npc_id=npc_id: self._on_npc_disconnect(_npc_id)
 
     async def _on_npc_audio(self, npc_id: str, audio_b64: str):
         # 只转发客户端当前激活 NPC 的音频。
@@ -325,6 +326,15 @@ class ActiveSession:
         # 下发给前端：半双工门控需要知道 NPC 这一轮说完了（音频可能还在播）。
         if hasattr(self, "_ws_send"):
             await self._ws_send({"type": "npc_response_done", "npc": npc_id})
+
+    async def _on_npc_disconnect(self, npc_id: str):
+        """上游语音连接断开(快速失败):通知前端优雅结束训练。"""
+        if hasattr(self, "_ws_send"):
+            await self._ws_send({
+                "type": "npc_error",
+                "npc": npc_id,
+                "message": "语音服务连接中断",
+            })
 
 
 @app.websocket("/ws/{session_id}")
