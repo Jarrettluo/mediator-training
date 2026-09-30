@@ -1,4 +1,5 @@
 """SQLite 数据库初始化与基础操作"""
+import json
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -46,6 +47,36 @@ def init_db() -> None:
         );
 
         CREATE INDEX IF NOT EXISTS idx_transcript_session ON transcript_entries(session_id);
+
+        CREATE TABLE IF NOT EXISTS cases (
+          case_id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          summary TEXT NOT NULL,
+          difficulty TEXT NOT NULL,
+          difficulty_label TEXT NOT NULL,
+          estimated_minutes INTEGER NOT NULL,
+          tags TEXT NOT NULL,
+          source TEXT NOT NULL DEFAULT 'seed',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS case_npcs (
+          case_id TEXT NOT NULL,
+          npc_id TEXT NOT NULL,
+          name TEXT NOT NULL,
+          display_name TEXT,
+          role_label TEXT NOT NULL,
+          voice TEXT,
+          avatar TEXT,
+          system_prompt TEXT NOT NULL,
+          initial_demand TEXT,
+          bottom_line TEXT,
+          non_negotiables TEXT,
+          turn_detection TEXT NOT NULL DEFAULT 'server_vad',
+          PRIMARY KEY (case_id, npc_id),
+          FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE
+        );
         """)
         conn.commit()
     finally:
@@ -120,6 +151,131 @@ def end_session(session_id: str, final_round: int) -> None:
             "UPDATE sessions SET ended_at = CURRENT_TIMESTAMP, current_round = ?, status = 'ended' WHERE session_id = ?",
             (final_round, session_id),
         )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# ---------- 案例库(cases + case_npcs) ----------
+
+def upsert_case(
+    case_id: str,
+    title: str,
+    summary: str,
+    difficulty: str,
+    difficulty_label: str,
+    estimated_minutes: int,
+    tags: list[str],
+    source: str,
+    npcs: list[dict],
+) -> None:
+    """插入或覆盖一个案例(含其 NPC 列表)。幂等:同 case_id 覆盖,先删旧 NPC 再插。"""
+    conn = get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO cases (case_id, title, summary, difficulty, difficulty_label,
+                               estimated_minutes, tags, source, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(case_id) DO UPDATE SET
+              title = excluded.title,
+              summary = excluded.summary,
+              difficulty = excluded.difficulty,
+              difficulty_label = excluded.difficulty_label,
+              estimated_minutes = excluded.estimated_minutes,
+              tags = excluded.tags,
+              source = excluded.source,
+              updated_at = CURRENT_TIMESTAMP
+            """,
+            (
+                case_id, title, summary, difficulty, difficulty_label,
+                estimated_minutes, json.dumps(tags, ensure_ascii=False), source,
+            ),
+        )
+        conn.execute("DELETE FROM case_npcs WHERE case_id = ?", (case_id,))
+        for n in npcs:
+            conn.execute(
+                """
+                INSERT INTO case_npcs (case_id, npc_id, name, display_name, role_label,
+                                       voice, avatar, system_prompt, initial_demand,
+                                       bottom_line, non_negotiables, turn_detection)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    case_id,
+                    n["npc_id"],
+                    n["name"],
+                    n.get("display_name"),
+                    n["role_label"],
+                    n.get("voice"),
+                    n.get("avatar"),
+                    n["system_prompt"],
+                    n.get("initial_demand"),
+                    n.get("bottom_line"),
+                    json.dumps(n.get("non_negotiables") or [], ensure_ascii=False),
+                    n.get("turn_detection", "server_vad"),
+                ),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _row_to_case(case_row: dict, npc_rows: list[dict]) -> dict:
+    """把 cases 行 + case_npcs 行组装成 dict(JSON 字段反序列化)。"""
+    case = dict(case_row)
+    case["tags"] = json.loads(case["tags"] or "[]")
+    case["npcs"] = []
+    for nr in npc_rows:
+        n = dict(nr)
+        n["non_negotiables"] = json.loads(n["non_negotiables"] or "[]")
+        case["npcs"].append(n)
+    return case
+
+
+def list_cases_from_db() -> list[dict]:
+    """列出所有案例(含 NPC 列表),按创建时间 + case_id 升序。"""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM cases ORDER BY created_at ASC, case_id ASC"
+        ).fetchall()
+        cases = []
+        for r in rows:
+            npc_rows = conn.execute(
+                "SELECT * FROM case_npcs WHERE case_id = ? ORDER BY npc_id ASC",
+                (r["case_id"],),
+            ).fetchall()
+            cases.append(_row_to_case(dict(r), [dict(n) for n in npc_rows]))
+        return cases
+    finally:
+        conn.close()
+
+
+def get_case_from_db(case_id: str) -> Optional[dict]:
+    """按 case_id 取案例(含 NPC 列表),不存在返回 None。"""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM cases WHERE case_id = ?", (case_id,)
+        ).fetchone()
+        if not row:
+            return None
+        npc_rows = conn.execute(
+            "SELECT * FROM case_npcs WHERE case_id = ? ORDER BY npc_id ASC",
+            (case_id,),
+        ).fetchall()
+        return _row_to_case(dict(row), [dict(n) for n in npc_rows])
+    finally:
+        conn.close()
+
+
+def delete_case_from_db(case_id: str) -> None:
+    """删除案例(NPC 行靠外键级联,但为兼容关闭外键的连接这里显式删)。"""
+    conn = get_connection()
+    try:
+        conn.execute("DELETE FROM case_npcs WHERE case_id = ?", (case_id,))
+        conn.execute("DELETE FROM cases WHERE case_id = ?", (case_id,))
         conn.commit()
     finally:
         conn.close()

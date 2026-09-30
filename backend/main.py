@@ -4,6 +4,8 @@ import base64
 import json
 import logging
 import os
+import re
+import secrets
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,11 +18,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from backend.config import settings
-from backend.case_loader import CaseLoader
+from backend.case_loader import CaseLoader, CaseLoadError, case_config_from_payload
 from backend.session_manager import session_manager, SessionManager, Session, SESSION_IDLE_TTL_SECONDS
 from backend.audio_router import AudioRouter
 from backend.transcript_log import TranscriptLog, TranscriptEntry
-from backend.db import init_db, create_session_row, end_session as db_end_session
+from backend.db import (
+    init_db,
+    create_session_row,
+    end_session as db_end_session,
+    get_case_from_db,
+)
 from backend.history_store import list_all as list_history, get as get_history
 from backend.auth import (
     COOKIE_NAME,
@@ -29,10 +36,15 @@ from backend.auth import (
     verify_session_token,
     is_login_allowed,
     require_auth,
+    _RateLimiter,
 )
+from backend import llm
 
 logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger(__name__)
+
+# 剧本解析限流(进程内,按 IP):LLM 调用有成本,防刷
+_parse_limiter = _RateLimiter(max_attempts=20, window_seconds=60)
 
 
 async def _safe_end(session_id: str, sm: SessionManager) -> None:
@@ -86,6 +98,15 @@ async def _reaper_loop() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    # 种子导入:scripts/*/ → cases 表(source='seed')。DB 为主,文件仅启动时兜底。
+    # 坏一个种子就 fail-fast(抛 CaseLoadError),不静默跳过。
+    try:
+        seeded = CaseLoader().seed_from_scripts()
+        if seeded:
+            logger.info(f"seed: imported {seeded} case(s) from scripts/")
+    except CaseLoadError:
+        logger.exception("seed import failed —— 修复 scripts/ 内容后重启")
+        raise
     if not settings.secure_cookies:
         logger.warning(
             "secure_cookies=False: 会话 Cookie 未加 Secure 标记,仅限 localhost 开发;"
@@ -225,6 +246,63 @@ async def get_case(case_id: str):
             for p in c.npcs.values()
         ],
     }
+
+
+MAX_PARSE_TEXT_BYTES = 200_000  # 上传剧本文本上限(~200KB)
+
+
+class ParseCaseReq(BaseModel):
+    text: str
+
+
+@app.post("/api/cases/parse", dependencies=[Depends(require_auth)])
+async def parse_case_endpoint(req: ParseCaseReq, request: Request):
+    """用 LLM 把自由格式剧本文本解析成结构化案例(不落库,供预览/编辑)。"""
+    ip = request.client.host if request.client else "unknown"
+    if not _parse_limiter.allow(ip):
+        raise HTTPException(429, "解析过于频繁，请稍后再试")
+    text = req.text.strip()
+    if not text:
+        raise HTTPException(422, "剧本文本为空")
+    if len(text.encode("utf-8")) > MAX_PARSE_TEXT_BYTES:
+        raise HTTPException(413, "剧本文本过大(上限约 200KB)")
+    try:
+        return await llm.parse_case(text)
+    except llm.LLMNotConfiguredError as exc:
+        raise HTTPException(503, str(exc))
+    except llm.LLMParseError as exc:
+        raise HTTPException(422, f"解析失败：{exc}")
+
+
+@app.post("/api/cases", dependencies=[Depends(require_auth)])
+async def create_case(request: Request):
+    """把(编辑后的)案例 JSON 入库。case_id 可空,后台生成 case_<hex8>。"""
+    try:
+        payload = await request.json()
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise HTTPException(422, "请求体不是合法 JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(422, "请求体必须是 JSON 对象")
+
+    case_id = str(payload.get("case_id") or "").strip()
+    if case_id:
+        if not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", case_id):
+            raise HTTPException(422, "case_id 只能含字母/数字/下划线/连字符(≤64 位)")
+        if get_case_from_db(case_id):
+            raise HTTPException(409, f"case_id 已存在：{case_id}")
+    else:
+        while True:
+            case_id = f"case_{secrets.token_hex(4)}"
+            if not get_case_from_db(case_id):
+                break
+
+    try:
+        case = case_config_from_payload(payload)
+    except CaseLoadError as exc:
+        raise HTTPException(422, str(exc))
+    case.case_id = case_id
+    CaseLoader().upsert_config(case, source="imported")
+    return {"case_id": case_id}
 
 
 class CreateSessionReq(BaseModel):

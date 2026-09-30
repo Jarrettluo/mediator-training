@@ -26,6 +26,27 @@ export async function createSession(caseId) {
   return r.json();
 }
 
+// 剧本解析 + 入库(返回 {ok, status, detail, data},不抛错,便于上层提示)
+export async function parseCase(text) {
+  const r = await fetch(`${API_BASE}/api/cases/parse`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, detail: data.detail || "", data };
+}
+
+export async function createCase(payload) {
+  const r = await fetch(`${API_BASE}/api/cases`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, detail: data.detail || "", data };
+}
+
 export async function listHistory(limit = 50) {
   const r = await fetch(`${API_BASE}/api/history?limit=${limit}`);
   if (!r.ok) throw new Error(`Failed to list history: ${r.status}`);

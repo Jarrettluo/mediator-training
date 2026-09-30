@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     # 并发训练会话上限(每次会话 eager 建 2 条上游 WS,封顶防资源耗尽)
     max_active_sessions: int = 10
 
+    # LLM 文本解析(Anthropic 兼容 /v1/messages,供「上传剧本 → AI 解析」使用)
+    # 三个字段任一为空 → 解析功能禁用(接口返回 503),不影响其余功能。
+    llm_base_url: str = ""         # 例 https://xxx.cn-beijing.maas.aliyuncs.com/apps/anthropic
+    llm_api_key: str = ""          # 文本模型 key(可不同于 DashScope key)
+    llm_model: str = "deepseek-v4-pro-0813"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

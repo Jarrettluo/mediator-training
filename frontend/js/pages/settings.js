@@ -1,8 +1,17 @@
-// 设置页 - API 状态、缓存清理、版本信息
-import { logout } from "../api.js";
+// 设置页 - API 状态、缓存清理、版本信息、案例库导入
+import { logout, parseCase, createCase } from "../api.js";
 import { ensureAuthed } from "../auth-guard.js";
 
 const $app = document.getElementById("app");
+const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+}
+
+function escapeAttr(s) {
+  return escapeHtml(s).replace(/"/g, "&quot;");
+}
 
 function renderShell() {
   return `
@@ -13,6 +22,22 @@ function renderShell() {
       </div>
     </div>
     <main class="settings">
+      <section class="settings__group">
+        <h3>案例库 · 导入剧本</h3>
+        <div class="import-box">
+          <p class="import-hint">粘贴一份消费纠纷案情剧本，AI 解析成结构化案例，预览确认后入库。</p>
+          <textarea id="import-text" class="import-textarea" rows="6" placeholder="粘贴剧本原文…"></textarea>
+          <div class="import-actions">
+            <label class="settings__btn settings__btn--file" for="import-file">
+              <i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>读取文件</span>
+            </label>
+            <input type="file" id="import-file" accept=".txt,.md,text/plain,text/markdown" hidden>
+            <button class="settings__btn" id="import-parse" type="button">解析</button>
+          </div>
+          <div class="import-status" id="import-status" hidden></div>
+        </div>
+        <div id="import-preview" hidden></div>
+      </section>
       <section class="settings__group">
         <h3>服务状态</h3>
         <div class="settings__item">
@@ -88,6 +113,143 @@ async function clearCache() {
   location.reload();
 }
 
+// ---------- 案例库导入 ----------
+
+function setStatus(text, kind) {
+  const el = document.getElementById("import-status");
+  el.hidden = !text;
+  el.textContent = text || "";
+  el.className = "import-status" + (kind ? ` import-status--${kind}` : "");
+}
+
+function onFileChosen(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";  // 允许再次选同一个文件
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById("import-text").value = String(reader.result || "");
+    setStatus(`已读取 ${file.name}`, "ok");
+  };
+  reader.readAsText(file, "utf-8");
+}
+
+async function doParse() {
+  const text = document.getElementById("import-text").value.trim();
+  if (!text) {
+    setStatus("请先粘贴或读取剧本内容", "error");
+    return;
+  }
+  const btn = document.getElementById("import-parse");
+  btn.disabled = true;
+  setStatus("解析中…（可能需数十秒）", "loading");
+  try {
+    const result = await parseCase(text);
+    if (!result.ok) {
+      setStatus(result.detail || `解析失败（${result.status}）`, "error");
+      return;
+    }
+    renderPreview(result.data);
+    setStatus("解析成功，请核对并编辑，然后确认入库", "ok");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderPreview(data) {
+  const npcs = data.npcs || [];
+  const difficultyOptions = Object.entries(DIFFICULTY_LABELS)
+    .map(([v, label]) => `<option value="${v}" ${v === data.difficulty ? "selected" : ""}>${label}</option>`)
+    .join("");
+
+  const npcBlocks = npcs.map((npc) => `
+    <div class="import-npc" data-npc-id="${npc.npc_id}">
+      <div class="import-npc__head">${escapeHtml(npc.role_label || npc.npc_id)}</div>
+      <label class="import-field"><span>称呼</span>
+        <input type="text" data-field="name" value="${escapeAttr(npc.name)}"></label>
+      <label class="import-field"><span>初始诉求</span>
+        <input type="text" data-field="initial_demand" value="${escapeAttr(npc.initial_demand || "")}"></label>
+      <label class="import-field"><span>硬底线</span>
+        <input type="text" data-field="bottom_line" value="${escapeAttr(npc.bottom_line || "")}"></label>
+      <label class="import-field"><span>人设（system_prompt）</span>
+        <textarea data-field="system_prompt" rows="9">${escapeHtml(npc.system_prompt)}</textarea></label>
+    </div>
+  `).join("");
+
+  document.getElementById("import-preview").innerHTML = `
+    <div class="import-preview">
+      <div class="import-preview__head">解析结果预览</div>
+      <label class="import-field"><span>标题</span>
+        <input type="text" id="pv-title" value="${escapeAttr(data.title || "")}"></label>
+      <label class="import-field"><span>摘要</span>
+        <textarea id="pv-summary" rows="3">${escapeHtml(data.summary || "")}</textarea></label>
+      <div class="import-field-row">
+        <label class="import-field"><span>难度</span>
+          <select id="pv-difficulty">${difficultyOptions}</select></label>
+        <label class="import-field"><span>预计时长（分钟）</span>
+          <input type="number" id="pv-minutes" min="5" max="90" value="${data.estimated_minutes || 15}"></label>
+      </div>
+      <label class="import-field"><span>标签（逗号分隔）</span>
+        <input type="text" id="pv-tags" value="${escapeAttr((data.tags || []).join("、"))}"></label>
+      ${npcBlocks}
+      <div class="import-actions">
+        <button class="settings__btn" id="preview-cancel" type="button">取消</button>
+        <button class="settings__btn settings__btn--confirm" id="preview-confirm" type="button">确认入库</button>
+      </div>
+    </div>
+  `;
+  document.getElementById("import-preview").hidden = false;
+
+  document.getElementById("preview-cancel").addEventListener("click", hidePreview);
+  document.getElementById("preview-confirm").addEventListener("click", () => doConfirm(npcs));
+}
+
+function hidePreview() {
+  const pv = document.getElementById("import-preview");
+  pv.hidden = true;
+  pv.innerHTML = "";
+}
+
+async function doConfirm(originalNpcs) {
+  const btn = document.getElementById("preview-confirm");
+  btn.disabled = true;
+  try {
+    const npcs = originalNpcs.map((npc) => {
+      const block = document.querySelector(`.import-npc[data-npc-id="${npc.npc_id}"]`);
+      const val = (f) => block.querySelector(`[data-field="${f}"]`).value.trim();
+      return {
+        ...npc,
+        name: val("name"),
+        initial_demand: val("initial_demand"),
+        bottom_line: val("bottom_line"),
+        system_prompt: block.querySelector('[data-field="system_prompt"]').value,
+      };
+    });
+
+    const difficulty = document.getElementById("pv-difficulty").value;
+    const payload = {
+      title: document.getElementById("pv-title").value.trim(),
+      summary: document.getElementById("pv-summary").value.trim(),
+      difficulty,
+      difficulty_label: DIFFICULTY_LABELS[difficulty],
+      estimated_minutes: parseInt(document.getElementById("pv-minutes").value, 10) || 15,
+      tags: document.getElementById("pv-tags").value.split(/[,，、]/).map(s => s.trim()).filter(Boolean),
+      npcs,
+    };
+
+    const result = await createCase(payload);
+    if (!result.ok) {
+      setStatus(result.detail || `入库失败（${result.status}）`, "error");
+      return;
+    }
+    setStatus(`入库成功，case_id：${result.data.case_id}`, "ok");
+    hidePreview();
+    document.getElementById("import-text").value = "";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
@@ -99,6 +261,8 @@ async function init() {
     await logout();
     window.location.href = "./login.html";
   });
+  document.getElementById("import-parse").addEventListener("click", doParse);
+  document.getElementById("import-file").addEventListener("change", onFileChosen);
 }
 
 init();
