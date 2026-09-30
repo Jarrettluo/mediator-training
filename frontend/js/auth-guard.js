@@ -1,5 +1,5 @@
 // 前端登录守卫：页面 init 开头 await ensureAuthed()，未登录跳 login.html。
-import { getAuthStatus } from "./api.js";
+import { getAuthStatus } from "./api.js?v=v0.0.2-20260930";
 
 export async function ensureAuthed() {
   try {

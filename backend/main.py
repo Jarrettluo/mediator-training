@@ -14,7 +14,7 @@ from typing import Optional
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 from websockets.exceptions import ConnectionClosed
 
@@ -653,13 +653,25 @@ if FRONTEND_DIR.is_dir():
     app.mount("/css", StaticFiles(directory=FRONTEND_DIR / "css"), name="css")
     app.mount("/js", StaticFiles(directory=FRONTEND_DIR / "js"), name="js")
 
+    def _guarded_page(request: Request, filename: str):
+        """受保护页面:未登录时服务端直接 302 到登录页。
+
+        前端还有 auth-guard.js 守卫;这里是服务端兜底 —— 即便浏览器/微信 webview
+        长期缓存了旧 JS(模块加载失败,守卫代码没跑起来),也不会停在空白壳页上。
+        login.html / manifest / sw / 静态资源不在保护范围(登录页需可访问)。
+        """
+        if not verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME)):
+            root = request.scope.get("root_path", "") or ""
+            return RedirectResponse(f"{root}/login.html", status_code=302)
+        return FileResponse(FRONTEND_DIR / filename)
+
     @app.get("/")
-    async def index():
-        return FileResponse(FRONTEND_DIR / "index.html")
+    async def index(request: Request):
+        return _guarded_page(request, "index.html")
 
     @app.get("/index.html")
-    async def index_page():
-        return FileResponse(FRONTEND_DIR / "index.html")
+    async def index_page(request: Request):
+        return _guarded_page(request, "index.html")
 
     @app.get("/manifest.json")
     async def manifest():
@@ -678,20 +690,20 @@ if FRONTEND_DIR.is_dir():
         )
 
     @app.get("/session.html")
-    async def session_page():
-        return FileResponse(FRONTEND_DIR / "session.html")
+    async def session_page(request: Request):
+        return _guarded_page(request, "session.html")
 
     @app.get("/history.html")
-    async def history_page():
-        return FileResponse(FRONTEND_DIR / "history.html")
+    async def history_page(request: Request):
+        return _guarded_page(request, "history.html")
 
     @app.get("/history-detail.html")
-    async def history_detail_page():
-        return FileResponse(FRONTEND_DIR / "history-detail.html")
+    async def history_detail_page(request: Request):
+        return _guarded_page(request, "history-detail.html")
 
     @app.get("/settings.html")
-    async def settings_page():
-        return FileResponse(FRONTEND_DIR / "settings.html")
+    async def settings_page(request: Request):
+        return _guarded_page(request, "settings.html")
 
     @app.get("/login.html")
     async def login_page():

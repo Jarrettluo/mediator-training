@@ -1,7 +1,7 @@
-import { listHistory, clearHistory } from "../api.js";
-import { ensureAuthed } from "../auth-guard.js";
-import { reviewBadge } from "../score.js";
-import { formatUtcTimestamp, toUtcDate } from "../time.js";
+import { listHistory, clearHistory } from "../api.js?v=v0.0.2-20260930";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.2-20260930";
+import { reviewBadge } from "../score.js?v=v0.0.2-20260930";
+import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.2-20260930";
 
 const $app = document.getElementById("app");
 

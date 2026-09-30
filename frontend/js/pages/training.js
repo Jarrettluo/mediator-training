@@ -1,12 +1,12 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js";
-import { AudioCapture } from "../audio-capture.js";
-import { AudioPlayer } from "../audio-player.js";
-import { RoleSwitcher } from "../components/role-switcher.js";
-import { ChatBubbles } from "../components/chat-bubbles.js";
-import { MicStatusBar } from "../components/mic-status-bar.js";
-import { ExitModal } from "../components/exit-modal.js";
-import { ensureAuthed } from "../auth-guard.js";
+import { TrainingWS } from "../ws.js?v=v0.0.2-20260930";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.2-20260930";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.2-20260930";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.2-20260930";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.2-20260930";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.2-20260930";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.2-20260930";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.2-20260930";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");

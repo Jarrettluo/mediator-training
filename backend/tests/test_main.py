@@ -71,6 +71,27 @@ def test_login_page_served_publicly():
     assert "fa-scale-balanced" in r.text
 
 
+def test_protected_pages_redirect_to_login_when_unauthenticated():
+    """未登录访问受保护页面:服务端应 302 到登录页。
+
+    兜底背景:浏览器/微信 webview 长期缓存旧 JS 时,前端守卫可能根本没跑起来,
+    服务端 302 保证不会停在“壳页”。
+    """
+    client = TestClient(app)
+    for path in ("/", "/index.html", "/session.html", "/history.html",
+                 "/history-detail.html", "/settings.html"):
+        r = client.get(path, follow_redirects=False)
+        assert r.status_code == 302, f"{path} -> {r.status_code}"
+        assert r.headers["location"].endswith("/login.html"), path
+
+
+def test_protected_pages_served_when_authenticated(authed_client):
+    """已登录访问受保护页面:应正常 200。"""
+    for path in ("/", "/index.html", "/session.html"):
+        r = authed_client.get(path, follow_redirects=False)
+        assert r.status_code == 200, f"{path} -> {r.status_code}"
+
+
 def test_list_cases(authed_client):
     """/api/cases 应返回案例列表(含来源/上传人/更新时间元信息)"""
     row = {
