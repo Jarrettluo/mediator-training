@@ -3,6 +3,7 @@ import asyncio
 import json
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
+from websockets.exceptions import ConnectionClosed
 from backend.aliyun_client import AliyunClient, AliyunClientError
 
 
@@ -145,3 +146,46 @@ async def test_response_created_callback_fires_with_response_id():
     })
 
     on_response_started.assert_awaited_once_with("resp_new")
+
+
+# ---------- 断线快速失败 ----------
+
+@pytest.mark.asyncio
+async def test_mark_dead_fires_on_disconnect_once(mock_settings):
+    """断线置 dead 时 on_disconnect 回调只触发一次。"""
+    client = AliyunClient(api_key="sk-test", ws_url="wss://test", voice="v", system_prompt="x")
+    on_disconnect = AsyncMock()
+    client._callbacks["on_disconnect"] = on_disconnect
+
+    await client._mark_dead()
+    await client._mark_dead()  # 第二次应 no-op
+
+    assert client.dead is True
+    on_disconnect.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_recv_loop_marks_dead_on_connection_closed(mock_websocket, mock_settings):
+    """上游 WebSocket 断开时 recv 循环应置 dead 并触发 on_disconnect。"""
+    client = AliyunClient(api_key="sk-test", ws_url="wss://test", voice="v", system_prompt="x")
+    on_disconnect = AsyncMock()
+    client.ws = mock_websocket
+    client._running = True
+    client._callbacks["on_disconnect"] = on_disconnect
+    mock_websocket.recv.side_effect = ConnectionClosed(None, None)
+
+    await client._recv_loop()
+
+    assert client.dead is True
+    on_disconnect.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_send_audio_raises_when_dead(mock_websocket, mock_settings):
+    """dead 后 send_audio 应短路抛错,不再尝试写已断的连接。"""
+    client = AliyunClient(api_key="sk-test", ws_url="wss://test", voice="v", system_prompt="x")
+    client.ws = mock_websocket  # ws 尚在,但已被标记 dead
+    client._dead = True
+
+    with pytest.raises(AliyunClientError):
+        await client.send_audio(b"\x00\x01")

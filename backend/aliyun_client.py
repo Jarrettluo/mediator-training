@@ -39,6 +39,7 @@ class AliyunClient:
         self.turn_detection = turn_detection
         self.ws: Optional[WebSocketClientProtocol] = None
         self._running = False
+        self._dead = False
         self._recv_task: Optional[asyncio.Task] = None
         self._callbacks = {
             "on_audio_delta": None,
@@ -46,7 +47,25 @@ class AliyunClient:
             "on_transcript_partial": None,
             "on_response_started": None,
             "on_response_done": None,
+            "on_disconnect": None,
         }
+
+    @property
+    def dead(self) -> bool:
+        """上游连接是否已确认断开(快速失败,不再复用)。"""
+        return self._dead
+
+    async def _mark_dead(self) -> None:
+        """标记连接失效并触发一次 on_disconnect 回调(幂等)。"""
+        if self._dead:
+            return
+        self._dead = True
+        cb = self._callbacks.get("on_disconnect")
+        if cb:
+            try:
+                await cb()
+            except Exception:
+                logger.exception("on_disconnect callback error")
 
     async def connect(
         self,
@@ -55,6 +74,7 @@ class AliyunClient:
         on_transcript_partial: Optional[Callable[[str, str], Awaitable[None]]] = None,
         on_response_done: Optional[Callable[[], Awaitable[None]]] = None,
         on_response_started: Optional[Callable[[str], Awaitable[None]]] = None,
+        on_disconnect: Optional[Callable[[], Awaitable[None]]] = None,
     ) -> None:
         """建立 WebSocket 连接并配置会话。
 
@@ -64,12 +84,15 @@ class AliyunClient:
             on_transcript_partial: 收到流式转写增量时回调, 参数为 (role, delta_text)
             on_response_done: 响应完成时回调
             on_response_started: 新响应开始时回调, 参数为 response_id
+            on_disconnect: 上游连接断开时回调(快速失败通知)
         """
+        self._dead = False
         self._callbacks["on_audio_delta"] = on_audio_delta
         self._callbacks["on_transcript"] = on_transcript
         self._callbacks["on_transcript_partial"] = on_transcript_partial
         self._callbacks["on_response_started"] = on_response_started
         self._callbacks["on_response_done"] = on_response_done
+        self._callbacks["on_disconnect"] = on_disconnect
 
         headers = [
             ("Authorization", f"Bearer {self.api_key}"),
@@ -116,6 +139,8 @@ class AliyunClient:
         Args:
             pcm_bytes: 16kHz, 16bit, 单声道 PCM
         """
+        if self._dead:
+            raise AliyunClientError("upstream WebSocket is dead")
         if not self.ws:
             raise AliyunClientError("WebSocket not connected")
         event = {
@@ -159,6 +184,7 @@ class AliyunClient:
     async def close(self) -> None:
         """关闭 WebSocket"""
         self._running = False
+        self._dead = True
         if self._recv_task:
             self._recv_task.cancel()
             try:
@@ -183,12 +209,14 @@ class AliyunClient:
                     event = json.loads(raw)
                     await self._handle_event(event)
                 except ConnectionClosed:
-                    logger.warning("AliyunClient WebSocket closed")
+                    logger.warning("AliyunClient WebSocket closed unexpectedly")
+                    await self._mark_dead()
                     break
         except asyncio.CancelledError:
             pass
         except Exception as e:
             logger.exception(f"AliyunClient recv error: {e}")
+            await self._mark_dead()
 
     async def _handle_event(self, event: dict) -> None:
         """处理单个事件"""
