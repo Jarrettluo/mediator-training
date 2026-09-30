@@ -1,5 +1,6 @@
 import { getHistory } from "../api.js";
 import { ensureAuthed } from "../auth-guard.js";
+import { formatUtcTimestamp } from "../time.js";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -43,8 +44,8 @@ async function init() {
         <section class="history-detail__header">
           <div class="history-detail__title">${escapeHtml(detail.case_title || detail.case_id)}</div>
           <div class="history-detail__meta">
-            <span class="history-detail__meta-label">开始时间</span><span>${escapeHtml(detail.started_at || "")}</span>
-            <span class="history-detail__meta-label">结束时间</span><span>${escapeHtml(detail.ended_at || "")}</span>
+            <span class="history-detail__meta-label">开始时间</span><span>${escapeHtml(formatUtcTimestamp(detail.started_at))}</span>
+            <span class="history-detail__meta-label">结束时间</span><span>${escapeHtml(formatUtcTimestamp(detail.ended_at))}</span>
             <span class="history-detail__meta-label">回合</span><span>${escapeHtml(detail.current_round || "")}</span>
           </div>
         </section>

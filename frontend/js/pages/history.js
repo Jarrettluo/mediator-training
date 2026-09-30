@@ -1,5 +1,6 @@
 import { listHistory } from "../api.js";
 import { ensureAuthed } from "../auth-guard.js";
+import { formatUtcTimestamp } from "../time.js";
 
 const $app = document.getElementById("app");
 
@@ -33,8 +34,7 @@ function renderShell() {
 }
 
 function formatDate(s) {
-  if (!s) return "";
-  return String(s).replace("T", " ").substring(0, 16);
+  return formatUtcTimestamp(s);
 }
 
 function durationLabel(start, end) {
