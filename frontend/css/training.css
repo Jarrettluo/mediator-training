@@ -165,6 +165,9 @@
   flex-direction: column;
   gap: 10px;
   padding-bottom: var(--space-sm);
+  /* 负右外边距抵消 .chat-area 的右 padding，让列表右缘贴到 App 最右，
+     竖向滚动条随之贴右；被抵消掉的那 16px 右侧留白由 .bubble--mediator 补回。 */
+  margin-right: calc(-1 * var(--space-md));
   -webkit-overflow-scrolling: touch;
 }
 /* 空态用绝对定位盖在列表上居中，**不能**靠 `margin: auto`：
@@ -208,6 +211,8 @@
 /* 调解员：深色右对齐 */
 .bubble--mediator {
   align-self: flex-end;
+  /* 补回被 .chat__list 负外边距抵消掉的 16px 右侧留白，与左缘对称。 */
+  margin-right: var(--space-md);
   background: var(--ink-900);
   color: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
