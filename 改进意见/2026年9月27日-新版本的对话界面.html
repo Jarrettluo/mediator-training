@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>三方调解模拟</title>
+<style>
+  :root {
+    /* 消费者 — 暖色系 */
+    --consumer-500: #E8834A;
+    --consumer-100: #FDEEE5;
+    --consumer-700: #B85A2A;
+
+    /* 经营者 — 冷色系 */
+    --merchant-500: #4A7BE8;
+    --merchant-100: #E8EFFD;
+    --merchant-700: #2A5AB8;
+
+    /* 中性 */
+    --ink-900: #1A1D23;
+    --ink-700: #3D4350;
+    --ink-500: #6B7280;
+    --ink-300: #C4C9D4;
+    --ink-100: #F0F2F6;
+    --ink-50: #F7F8FA;
+    --white: #FFFFFF;
+
+    /* 强调 */
+    --active-glow: #10B981;
+    --danger: #EF4444;
+
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-full: 999px;
+
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.06);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.10);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--ink-50);
+    color: var(--ink-900);
+    overflow: hidden;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    background: var(--white);
+    position: relative;
+  }
+
+  /* ============ 顶部栏 ============ */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px 0;
+    background: var(--white);
+    flex-shrink: 0;
+  }
+
+  .topbar-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-900);
+    letter-spacing: 0.2px;
+  }
+
+  .topbar-title span {
+    color: var(--ink-500);
+    font-weight: 400;
+    font-size: 13px;
+    margin-left: 6px;
+  }
+
+  .btn-exit {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-full);
+    border: none;
+    background: var(--ink-100);
+    color: var(--ink-500);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .btn-exit:active {
+    background: #FEE2E2;
+    color: var(--danger);
+  }
+
+  /* ============ 切换条 ============ */
+  .switcher {
+    display: flex;
+    gap: 8px;
+    padding: 14px 16px 12px;
+    background: var(--white);
+    flex-shrink: 0;
+  }
+
+  .switch-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--ink-100);
+    background: var(--white);
+    cursor: pointer;
+    transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .switch-tab .avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    font-weight: 600;
+    flex-shrink: 0;
+    transition: transform 0.22s;
+  }
+
+  .switch-tab[data-role="consumer"] .avatar {
+    background: var(--consumer-100);
+    color: var(--consumer-700);
+  }
+
+  .switch-tab[data-role="merchant"] .avatar {
+    background: var(--merchant-100);
+    color: var(--merchant-700);
+  }
+
+  .switch-tab .meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .switch-tab .name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-900);
+    line-height: 1.2;
+  }
+
+  .switch-tab .preview {
+    font-size: 11px;
+    color: var(--ink-500);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  /* 活跃态 */
+  .switch-tab.active {
+    border-color: transparent;
+  }
+
+  .switch-tab.active[data-role="consumer"] {
+    background: var(--consumer-100);
+    box-shadow: 0 0 0 1.5px var(--consumer-500), var(--shadow-md);
+  }
+
+  .switch-tab.active[data-role="merchant"] {
+    background: var(--merchant-100);
+    box-shadow: 0 0 0 1.5px var(--merchant-500), var(--shadow-md);
+  }
+
+  .switch-tab.active .avatar {
+    transform: scale(1.05);
+  }
+
+  .switch-tab.active[data-role="consumer"] .avatar {
+    background: var(--consumer-500);
+    color: var(--white);
+  }
+
+  .switch-tab.active[data-role="merchant"] .avatar {
+    background: var(--merchant-500);
+    color: var(--white);
+  }
+
+  /* 活跃呼吸点 */
+  .switch-tab.active::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--active-glow);
+    animation: pulse 1.8s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+  }
+
+  /* 未读红点 */
+  .unread-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: var(--radius-full);
+    background: var(--danger);
+    color: var(--white);
+    font-size: 10px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 0 2px var(--white);
+    transform: scale(0);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .unread-dot.show { transform: scale(1); }
+
+  /* ============ 对话主区 ============ */
+  .chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 16px 16px;
+    background: var(--ink-50);
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chat-area::-webkit-scrollbar { width: 0; }
+
+  .chat-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0 14px;
+  }
+
+  .chat-header .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .chat-header[data-role="consumer"] .dot { background: var(--consumer-500); }
+  .chat-header[data-role="merchant"] .dot { background: var(--merchant-500); }
+
+  .chat-header .label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-500);
+    letter-spacing: 0.3px;
+  }
+
+  /* 气泡 */
+  .bubble-row {
+    display: flex;
+    margin-bottom: 14px;
+    animation: bubbleIn 0.32s cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  }
+
+  @keyframes bubbleIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .bubble-row.from-ai { justify-content: flex-start; }
+  .bubble-row.from-me { justify-content: flex-end; }
+
+  .bubble {
+    max-width: 82%;
+    padding: 11px 15px;
+    border-radius: var(--radius-lg);
+    font-size: 14.5px;
+    line-height: 1.55;
+    position: relative;
+    word-wrap: break-word;
+  }
+
+  /* AI 气泡 — 随角色变色 */
+  .chat-area[data-role="consumer"] .bubble-row.from-ai .bubble {
+    background: var(--white);
+    color: var(--ink-900);
+    border: 1px solid var(--ink-100);
+    border-bottom-left-radius: 6px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .chat-area[data-role="merchant"] .bubble-row.from-ai .bubble {
+    background: var(--white);
+    color: var(--ink-900);
+    border: 1px solid var(--ink-100);
+    border-bottom-left-radius: 6px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* 调解员气泡 */
+  .bubble-row.from-me .bubble {
+    background: var(--ink-900);
+    color: var(--white);
+    border-bottom-right-radius: 6px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .bubble-time {
+    font-size: 10.5px;
+    color: var(--ink-300);
+    margin-top: 5px;
+    padding: 0 4px;
+  }
+
+  .bubble-row.from-me .bubble-time { text-align: right; }
+
+  /* 打字指示器 */
+  .typing {
+    display: inline-flex;
+    gap: 4px;
+    padding: 14px 16px;
+  }
+
+  .typing span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink-300);
+    animation: typing 1.3s infinite;
+  }
+
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+
+  @keyframes typing {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-5px); opacity: 1; }
+  }
+
+  /* ============ 底部区域 ============ */
+  .bottom {
+    flex-shrink: 0;
+    background: var(--white);
+    border-top: 1px solid var(--ink-100);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  /* ASR 回显 */
+  .asr-echo {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--ink-50);
+    margin-bottom: 10px;
+    min-height: 36px;
+    transition: background 0.2s;
+  }
+
+  .asr-echo.listening {
+    background: var(--consumer-100);
+  }
+
+  .asr-echo .icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: var(--ink-300);
+  }
+
+  .asr-echo .text {
+    font-size: 12.5px;
+    color: var(--ink-500);
+    line-height: 1.5;
+    font-style: italic;
+  }
+
+  .asr-echo.listening .text {
+    color: var(--consumer-700);
+    font-style: normal;
+    font-weight: 500;
+  }
+
+  /* 麦克风状态条 */
+  .mic-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 15px 20px;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--white);
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .mic-bar[data-role="consumer"] {
+    background: linear-gradient(135deg, var(--consumer-500), var(--consumer-700));
+    box-shadow: 0 6px 20px rgba(232, 131, 74, 0.35);
+  }
+
+  .mic-bar[data-role="merchant"] {
+    background: linear-gradient(135deg, var(--merchant-500), var(--merchant-700));
+    box-shadow: 0 6px 20px rgba(74, 123, 232, 0.35);
+  }
+
+  .mic-bar:active { transform: scale(0.98); }
+
+  .mic-bar svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* 声波装饰 */
+  .mic-bar .waves {
+    position: absolute;
+    right: 20px;
+    display: flex;
+    align-items: center;
+    gap: 2.5px;
+    height: 20px;
+  }
+
+  .mic-bar .waves span {
+    width: 2.5px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.7);
+    animation: wave 1.1s ease-in-out infinite;
+  }
+
+  .mic-bar .waves span:nth-child(1) { height: 8px; animation-delay: 0s; }
+  .mic-bar .waves span:nth-child(2) { height: 16px; animation-delay: 0.15s; }
+  .mic-bar .waves span:nth-child(3) { height: 11px; animation-delay: 0.3s; }
+  .mic-bar .waves span:nth-child(4) { height: 18px; animation-delay: 0.45s; }
+  .mic-bar .waves span:nth-child(5) { height: 9px; animation-delay: 0.6s; }
+
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.5); }
+    50% { transform: scaleY(1); }
+  }
+
+  /* ============ 退出确认弹窗 ============ */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 29, 35, 0.45);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+
+  .modal-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .modal {
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    padding: 26px 22px 18px;
+    width: 100%;
+    max-width: 320px;
+    box-shadow: var(--shadow-lg);
+    transform: scale(0.92) translateY(8px);
+    transition: transform 0.28s cubic-bezier(0.34, 1.3, 0.64, 1);
+  }
+
+  .modal-overlay.show .modal {
+    transform: scale(1) translateY(0);
+  }
+
+  .modal-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-full);
+    background: #FEF2F2;
+    color: var(--danger);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 14px;
+  }
+
+  .modal-title {
+    font-size: 17px;
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: 8px;
+    color: var(--ink-900);
+  }
+
+  .modal-desc {
+    font-size: 13.5px;
+    color: var(--ink-500);
+    text-align: center;
+    line-height: 1.55;
+    margin-bottom: 22px;
+  }
+
+  .modal-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .modal-btn {
+    padding: 13px;
+    border-radius: var(--radius-md);
+    border: none;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    font-family: inherit;
+  }
+
+  .modal-btn:active { transform: scale(0.97); }
+
+  .modal-btn.confirm {
+    background: var(--danger);
+    color: var(--white);
+  }
+
+  .modal-btn.cancel {
+    background: var(--ink-100);
+    color: var(--ink-700);
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- 顶部栏 -->
+  <div class="topbar">
+    <div class="topbar-title">调解模拟 <span>实时训练</span></div>
+    <button class="btn-exit" id="btnExit" aria-label="退出">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- 切换条 -->
+  <div class="switcher">
+    <button class="switch-tab active" data-role="consumer" data-target="consumer">
+      <div class="avatar">李</div>
+      <div class="meta">
+        <div class="name">消费者 李女士</div>
+        <div class="preview" id="previewConsumer">我买的手机有问题...</div>
+      </div>
+      <div class="unread-dot" id="unreadConsumer"></div>
+    </button>
+
+    <button class="switch-tab" data-role="merchant" data-target="merchant">
+      <div class="avatar">王</div>
+      <div class="meta">
+        <div class="name">经营者 王经理</div>
+        <div class="preview" id="previewMerchant">我们按规定处理...</div>
+      </div>
+      <div class="unread-dot" id="unreadMerchant"></div>
+    </button>
+  </div>
+
+  <!-- 对话主区 -->
+  <div class="chat-area" id="chatArea" data-role="consumer">
+    <div class="chat-header" data-role="consumer" id="chatHeader">
+      <div class="dot"></div>
+      <div class="label">正在与消费者李女士对话</div>
+    </div>
+    <div id="bubbleList"></div>
+  </div>
+
+  <!-- 底部 -->
+  <div class="bottom">
+    <div class="asr-echo" id="asrEcho">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="23"/>
+      </svg>
+      <div class="text" id="asrText">等待调解员发言...</div>
+    </div>
+
+    <div class="mic-bar" data-role="consumer" id="micBar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+        <line x1="12" y1="19" x2="12" y2="23"/>
+      </svg>
+      <span id="micLabel">正在对李女士说</span>
+      <div class="waves">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 退出确认弹窗 -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/>
+        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <div class="modal-title">结束本次调解？</div>
+    <div class="modal-desc">当前对话记录将被清除，且无法恢复。</div>
+    <div class="modal-actions">
+      <button class="modal-btn confirm" id="btnConfirmExit">结束调解</button>
+      <button class="modal-btn cancel" id="btnCancelExit">继续调解</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ==================== 状态 ====================
+  const state = {
+    active: 'consumer', // 'consumer' | 'merchant'
+    unread: { consumer: 0, merchant: 0 },
+    history: {
+      consumer: [
+        { from: 'ai', text: '调解员您好，我在你们平台买的手机，收到就有质量问题，商家说过7天了不给退。', time: '14:02' },
+        { from: 'me', text: '李女士您好，我是本次调解的调解员。请您先别着急，把具体情况跟我说一下。', time: '14:02' },
+      ],
+      merchant: [
+        { from: 'ai', text: '您好，我们这边都是按规定处理的，7天无理由退货期已经过了。', time: '14:01' },
+      ]
+    }
+  };
+
+  const ROLE_META = {
+    consumer: {
+      name: '李女士',
+      fullName: '消费者李女士',
+      headerText: '正在与消费者李女士对话',
+      micText: '正在对李女士说',
+      previewEl: 'previewConsumer',
+      unreadEl: 'unreadConsumer',
+    },
+    merchant: {
+      name: '王经理',
+      fullName: '经营者王经理',
+      headerText: '正在与经营者王经理对话',
+      micText: '正在对王经理说',
+      previewEl: 'previewMerchant',
+      unreadEl: 'unreadMerchant',
+    }
+  };
+
+  // ==================== 元素引用 ====================
+  const chatArea = document.getElementById('chatArea');
+  const chatHeader = document.getElementById('chatHeader');
+  const bubbleList = document.getElementById('bubbleList');
+  const micBar = document.getElementById('micBar');
+  const micLabel = document.getElementById('micLabel');
+  const asrEcho = document.getElementById('asrEcho');
+  const asrText = document.getElementById('asrText');
+  const tabs = document.querySelectorAll('.switch-tab');
+  const modalOverlay = document.getElementById('modalOverlay');
+
+  // ==================== 渲染 ====================
+  function render() {
+    const role = state.active;
+    const meta = ROLE_META[role];
+
+    // 切换条
+    tabs.forEach(tab => {
+      tab.classList.toggle('active', tab.dataset.role === role);
+    });
+
+    // 主区角色标记
+    chatArea.dataset.role = role;
+    chatHeader.dataset.role = role;
+    chatHeader.querySelector('.label').textContent = meta.headerText;
+
+    // 麦克风状态
+    micBar.dataset.role = role;
+    micLabel.textContent = meta.micText;
+
+    // 气泡
+    bubbleList.innerHTML = '';
+    state.history[role].forEach(msg => {
+      const row = document.createElement('div');
+      row.className = 'bubble-row ' + (msg.from === 'me' ? 'from-me' : 'from-ai');
+      row.innerHTML = `
+        <div>
+          <div class="bubble">${escapeHtml(msg.text)}</div>
+          <div class="bubble-time">${msg.time}</div>
+        </div>
+      `;
+      bubbleList.appendChild(row);
+    });
+
+    // 滚动到底
+    requestAnimationFrame(() => {
+      chatArea.scrollTop = chatArea.scrollHeight;
+    });
+
+    // 未读清除
+    state.unread[role] = 0;
+    updateUnread(role);
+
+    // 清除另一方未读预览高亮
+    updatePreviews();
+  }
+
+  function updateUnread(role) {
+    const el = document.getElementById(ROLE_META[role].unreadEl);
+    const count = state.unread[role];
+    if (count > 0) {
+      el.textContent = count > 9 ? '9+' : count;
+      el.classList.add('show');
+    } else {
+      el.classList.remove('show');
+    }
+  }
+
+  function updatePreviews() {
+    ['consumer', 'merchant'].forEach(role => {
+      const history = state.history[role];
+      const last = history[history.length - 1];
+      const el = document.getElementById(ROLE_META[role].previewEl);
+      if (last) {
+        const prefix = last.from === 'ai' ? '' : '你：';
+        el.textContent = prefix + last.text;
+      }
+    });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ==================== 切换 ====================
+  function switchTo(role) {
+    if (role === state.active) return;
+    state.active = role;
+    render();
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => switchTo(tab.dataset.target));
+  });
+
+  // ==================== 模拟：AI 回复 ====================
+  // 实际接入时，这里由 WebRTC DataChannel 的 ASR 事件驱动
+  function simulateAIReply(role, text) {
+    if (role !== state.active) {
+      state.unread[role]++;
+      updateUnread(role);
+    }
+    state.history[role].push({
+      from: 'ai',
+      text: text,
+      time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    });
+    updatePreviews();
+    if (role === state.active) render();
+  }
+
+  // ==================== 模拟：调解员说话 ====================
+  // 实际接入时，这里由 ASR 的 delta 事件驱动
+  function simulateUserSpeech(text) {
+    state.history[state.active].push({
+      from: 'me',
+      text: text,
+      time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    });
+    render();
+  }
+
+  // ==================== ASR 回显（打字机效果） ====================
+  function typeASR(text, duration = 1200) {
+    asrText.textContent = '';
+    asrEcho.classList.add('listening');
+    let i = 0;
+    const step = Math.max(1, Math.floor(text.length / (duration / 40)));
+    const timer = setInterval(() => {
+      asrText.textContent = text.slice(0, i + step);
+      i += step;
+      if (i >= text.length) {
+        asrText.textContent = text;
+        clearInterval(timer);
+        setTimeout(() => {
+          asrEcho.classList.remove('listening');
+        }, 600);
+      }
+    }, 40);
+  }
+
+  // ==================== 退出 ====================
+  document.getElementById('btnExit').addEventListener('click', () => {
+    modalOverlay.classList.add('show');
+  });
+
+  document.getElementById('btnCancelExit').addEventListener('click', () => {
+    modalOverlay.classList.remove('show');
+  });
+
+  document.getElementById('btnConfirmExit').addEventListener('click', () => {
+    // 实际接入时，这里执行：
+    // 1. 关闭两条 RTCPeerConnection
+    // 2. 停止本地麦克风轨道
+    // 3. 清空敏感状态
+    modalOverlay.classList.remove('show');
+    setTimeout(() => {
+      alert('调解已结束（原型演示）');
+    }, 200);
+  });
+
+  modalOverlay.addEventListener('click', (e) => {
+    if (e.target === modalOverlay) modalOverlay.classList.remove('show');
+  });
+
+  // ==================== 初始渲染 ====================
+  render();
+
+  // ==================== 演示脚本 ====================
+  // 这几行只是让你看到动态效果，接入真实 API 后删除
+  setTimeout(() => {
+    typeASR('李女士，您能具体说下手机是什么问题吗？');
+  }, 1500);
+
+  setTimeout(() => {
+    simulateUserSpeech('李女士，您能具体说下手机是什么问题吗？');
+  }, 2800);
+
+  setTimeout(() => {
+    simulateAIReply('consumer', '我收到手机第二天就发现屏幕有坏点，找商家换货，他们说超过7天了只能维修。');
+  }, 3600);
+
+  setTimeout(() => {
+    // 模拟切换到商家后收到新消息
+    simulateAIReply('merchant', '我们的退换货政策是公开透明的，超过7天确实只能走维修流程。');
+  }, 6000);
+
+  setTimeout(() => {
+    typeASR('王经理，您这边的退换货政策具体是怎么规定的？');
+  }, 7000);
+</script>
+
+</body>
+</html>

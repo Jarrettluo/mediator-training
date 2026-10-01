@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>调解员训练系统 · 登录</title>
+<style>
+  :root {
+    /* 主色调 — 沉稳青蓝，符合法律调解的专业感 */
+    --primary-500: #2E6B8C;
+    --primary-600: #1E4F6E;
+    --primary-100: #E2EEF5;
+    --primary-50: #F0F6FA;
+
+    --consumer-500: #E8834A;      /* 保留原消费者暖色点缀 */
+    --merchant-500: #4A7BE8;      /* 保留经营者冷色点缀 */
+
+    --ink-900: #1A1D23;
+    --ink-700: #3D4350;
+    --ink-500: #6B7280;
+    --ink-300: #C4C9D4;
+    --ink-100: #F0F2F6;
+    --ink-50: #F7F8FA;
+    --white: #FFFFFF;
+
+    --danger: #EF4444;
+
+    --radius-sm: 8px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-xl: 28px;
+    --radius-full: 999px;
+
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.06);
+    --shadow-lg: 0 8px 32px rgba(0,0,0,0.10);
+    --shadow-glass: 0 8px 32px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.02);
+
+    --backdrop-blur: 16px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--primary-50);
+    color: var(--ink-900);
+    overflow: hidden;
+  }
+
+  /* 背景 — 细腻的渐变 + 微光晕，营造磨砂底衬 */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    position: relative;
+    background: linear-gradient(145deg, #F3F7FB 0%, #E8F0F7 100%);
+    overflow: hidden;
+  }
+
+  /* 装饰性光晕 — 让玻璃质感更明显 */
+  .app::before {
+    content: '';
+    position: absolute;
+    top: -20%;
+    right: -15%;
+    width: 65%;
+    height: 55%;
+    background: radial-gradient(circle, rgba(46, 107, 140, 0.15) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app::after {
+    content: '';
+    position: absolute;
+    bottom: -10%;
+    left: -20%;
+    width: 70%;
+    height: 50%;
+    background: radial-gradient(circle, rgba(232, 131, 74, 0.08) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ============ 内容区 ============ */
+  .login-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 28px 22px 36px;
+    position: relative;
+    z-index: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .login-wrap::-webkit-scrollbar { width: 0; }
+
+  /* 品牌区域 */
+  .brand {
+    text-align: center;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s cubic-bezier(0.34, 1.2, 0.64, 1) both;
+  }
+
+  .brand-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+    box-shadow: 0 8px 24px rgba(46, 107, 140, 0.3);
+  }
+
+  .brand-icon svg {
+    width: 32px;
+    height: 32px;
+    color: var(--white);
+  }
+
+  .brand-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: var(--ink-900);
+    margin-bottom: 4px;
+  }
+
+  .brand-sub {
+    font-size: 13px;
+    color: var(--ink-500);
+    font-weight: 400;
+    letter-spacing: 0.3px;
+  }
+
+  /* 磨砂玻璃卡片 */
+  .glass-card {
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(var(--backdrop-blur)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(180%);
+    border-radius: var(--radius-xl);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: var(--shadow-glass);
+    padding: 26px 22px 28px;
+    animation: fadeUp 0.6s cubic-bezier(0.34, 1.2, 0.64, 1) both;
+    animation-delay: 0.08s;
+    position: relative;
+  }
+
+  /* 卡片顶部高光线，增强玻璃质感 */
+  .glass-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 10%;
+    width: 80%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent);
+    border-radius: 50%;
+  }
+
+  /* 表单字段 */
+  .field {
+    margin-bottom: 18px;
+    animation: fadeUp 0.5s cubic-bezier(0.34, 1.2, 0.64, 1) both;
+    animation-delay: 0.12s;
+  }
+
+  .field:nth-child(2) {
+    animation-delay: 0.18s;
+  }
+
+  .field-label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-700);
+    margin-bottom: 7px;
+    letter-spacing: 0.3px;
+    padding-left: 2px;
+  }
+
+  .field-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-radius: var(--radius-md);
+    border: 1.5px solid rgba(255, 255, 255, 0.8);
+    transition: border-color 0.22s, box-shadow 0.22s, background 0.22s;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);
+  }
+
+  .field-input-wrap:focus-within {
+    border-color: var(--primary-500);
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 0 0 4px rgba(46, 107, 140, 0.10);
+  }
+
+  .field-input-wrap .input-icon {
+    width: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--ink-300);
+    transition: color 0.22s;
+  }
+
+  .field-input-wrap:focus-within .input-icon {
+    color: var(--primary-500);
+  }
+
+  .field-input-wrap .input-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .field-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    padding: 14px 14px 14px 0;
+    font-size: 15px;
+    font-family: inherit;
+    color: var(--ink-900);
+    letter-spacing: 0.2px;
+  }
+
+  .field-input::placeholder {
+    color: var(--ink-300);
+    font-weight: 400;
+    font-size: 14px;
+  }
+
+  /* 密码可见切换 */
+  .toggle-pw {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: var(--ink-300);
+    transition: color 0.2s;
+    flex-shrink: 0;
+    padding: 0;
+  }
+
+  .toggle-pw:active {
+    color: var(--primary-500);
+  }
+
+  .toggle-pw svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* 登录按钮 — 磨砂质感 + 主色渐变 */
+  .btn-login {
+    width: 100%;
+    padding: 15px;
+    border-radius: var(--radius-md);
+    border: none;
+    background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
+    color: var(--white);
+    font-size: 16px;
+    font-weight: 600;
+    font-family: inherit;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: transform 0.18s, box-shadow 0.25s, opacity 0.2s;
+    box-shadow: 0 8px 22px rgba(46, 107, 140, 0.28);
+    margin-top: 6px;
+    animation: fadeUp 0.5s cubic-bezier(0.34, 1.2, 0.64, 1) both;
+    animation-delay: 0.24s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-login:active {
+    transform: scale(0.98);
+    box-shadow: 0 4px 12px rgba(46, 107, 140, 0.25);
+  }
+
+  /* 按钮微光 */
+  .btn-login::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.18), transparent);
+    transform: skewX(-20deg);
+    animation: shimmer 3.5s infinite;
+  }
+
+  @keyframes shimmer {
+    0% { left: -60%; }
+    50% { left: 120%; }
+    100% { left: 120%; }
+  }
+
+  /* 底部辅助链接 */
+  .helper-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 18px;
+    padding: 0 4px;
+    animation: fadeUp 0.5s cubic-bezier(0.34, 1.2, 0.64, 1) both;
+    animation-delay: 0.3s;
+  }
+
+  .helper-link {
+    font-size: 13px;
+    color: var(--ink-500);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.2s;
+    cursor: pointer;
+    background: none;
+    border: none;
+    font-family: inherit;
+    padding: 4px 0;
+  }
+
+  .helper-link:active {
+    color: var(--primary-500);
+  }
+
+  /* 底部版本信息 */
+  .footer-note {
+    text-align: center;
+    margin-top: 30px;
+    font-size: 11.5px;
+    color: var(--ink-300);
+    letter-spacing: 0.4px;
+    animation: fadeUp 0.5s cubic-bezier(0.34, 1.2, 0.64, 1) both;
+    animation-delay: 0.36s;
+  }
+
+  /* 角色点缀 — 保留原文件的暖/冷色元素，作为细微装饰 */
+  .role-dots {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 14px;
+    animation: fadeUp 0.5s cubic-bezier(0.34, 1.2, 0.64, 1) both;
+    animation-delay: 0.4s;
+  }
+
+  .role-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    opacity: 0.5;
+  }
+
+  .role-dot.consumer { background: var(--consumer-500); }
+  .role-dot.merchant { background: var(--merchant-500); }
+  .role-dot.primary { background: var(--primary-500); }
+
+  /* 动画 */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 弹窗 (简易提示) — 沿用原风格 */
+  .toast {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(26, 29, 35, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--white);
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 12px 22px;
+    border-radius: var(--radius-full);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s, transform 0.3s cubic-bezier(0.34, 1.3, 0.64, 1);
+    z-index: 200;
+    white-space: nowrap;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 安全区适配 */
+  @supports (padding-bottom: env(safe-area-inset-bottom)) {
+    .login-wrap {
+      padding-bottom: calc(36px + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* 平板/桌面预览时居中，仍保持手机比例 */
+  @media (min-width: 481px) {
+    .app {
+      border-left: 1px solid rgba(255,255,255,0.5);
+      border-right: 1px solid rgba(255,255,255,0.5);
+      box-shadow: 0 0 40px rgba(0,0,0,0.04);
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="login-wrap">
+
+    <!-- 品牌区 -->
+    <div class="brand">
+      <div class="brand-icon">
+        <!-- 天平/调解图标 — 简洁线条 -->
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18"/>
+          <path d="M5 8l7-5 7 5"/>
+          <path d="M5 8l-2 8a4 4 0 0 0 8 0l-2-8"/>
+          <path d="M19 8l-2 8a4 4 0 0 0 8 0l-2-8"/>
+        </svg>
+      </div>
+      <div class="brand-title">调解员训练系统</div>
+      <div class="brand-sub">Mediator Training System</div>
+    </div>
+
+    <!-- 磨砂玻璃卡片 -->
+    <div class="glass-card">
+
+      <!-- 用户名 -->
+      <div class="field">
+        <label class="field-label" for="username">用户名</label>
+        <div class="field-input-wrap">
+          <div class="input-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </div>
+          <input
+            class="field-input"
+            type="text"
+            id="username"
+            placeholder="请输入用户名"
+            autocomplete="username"
+            autocapitalize="off"
+            spellcheck="false"
+          >
+        </div>
+      </div>
+
+      <!-- 密码 -->
+      <div class="field">
+        <label class="field-label" for="password">密码</label>
+        <div class="field-input-wrap">
+          <div class="input-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </div>
+          <input
+            class="field-input"
+            type="password"
+            id="password"
+            placeholder="请输入密码"
+            autocomplete="current-password"
+          >
+          <button class="toggle-pw" id="togglePw" type="button" aria-label="显示密码">
+            <!-- 默认眼睛睁开 (密码隐藏) -->
+            <svg id="eyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 登录按钮 -->
+      <button class="btn-login" id="btnLogin" type="button">登 录</button>
+
+      <!-- 辅助链接 -->
+      <div class="helper-row">
+        <button class="helper-link" id="forgotLink" type="button">忘记密码？</button>
+        <button class="helper-link" id="registerLink" type="button">注册账号</button>
+      </div>
+
+    </div>
+
+    <!-- 角色点缀 — 呼应原调解界面三方色 -->
+    <div class="role-dots">
+      <span class="role-dot consumer"></span>
+      <span class="role-dot primary"></span>
+      <span class="role-dot merchant"></span>
+    </div>
+
+    <!-- 底部版本 -->
+    <div class="footer-note">v2.0 · 仅用于模拟训练</div>
+
+  </div>
+</div>
+
+<!-- 轻提示 -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ==================== 元素 ====================
+  const usernameInput = document.getElementById('username');
+  const passwordInput = document.getElementById('password');
+  const togglePwBtn = document.getElementById('togglePw');
+  const eyeIcon = document.getElementById('eyeIcon');
+  const btnLogin = document.getElementById('btnLogin');
+  const toastEl = document.getElementById('toast');
+  const forgotLink = document.getElementById('forgotLink');
+  const registerLink = document.getElementById('registerLink');
+
+  // ==================== 密码可见切换 ====================
+  let pwVisible = false;
+
+  const EYE_OPEN = `
+    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+    <circle cx="12" cy="12" r="3"/>
+  `;
+  const EYE_CLOSED = `
+    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+    <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>
+    <line x1="1" y1="1" x2="23" y2="23"/>
+  `;
+
+  togglePwBtn.addEventListener('click', () => {
+    pwVisible = !pwVisible;
+    passwordInput.type = pwVisible ? 'text' : 'password';
+    eyeIcon.innerHTML = pwVisible ? EYE_CLOSED : EYE_OPEN;
+    togglePwBtn.setAttribute('aria-label', pwVisible ? '隐藏密码' : '显示密码');
+    // 保持光标在末尾
+    const val = passwordInput.value;
+    passwordInput.focus();
+    passwordInput.setSelectionRange(val.length, val.length);
+  });
+
+  // ==================== 轻提示 ====================
+  let toastTimer = null;
+  function showToast(msg, duration = 2200) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show');
+    }, duration);
+  }
+
+  // ==================== 登录逻辑 ====================
+  function doLogin() {
+    const username = usernameInput.value.trim();
+    const password = passwordInput.value.trim();
+
+    if (!username) {
+      showToast('请输入用户名');
+      usernameInput.focus();
+      return;
+    }
+
+    if (!password) {
+      showToast('请输入密码');
+      passwordInput.focus();
+      return;
+    }
+
+    if (password.length < 4) {
+      showToast('密码长度不足');
+      passwordInput.focus();
+      return;
+    }
+
+    // 模拟登录中
+    btnLogin.textContent = '登录中…';
+    btnLogin.disabled = true;
+    btnLogin.style.opacity = '0.8';
+
+    // 模拟网络请求 — 真实接入时替换为 fetch / WebRTC 初始化
+    setTimeout(() => {
+      // 成功提示
+      showToast('✓ 登录成功，进入训练系统', 1600);
+
+      // 恢复按钮（实际会跳转，这里仅演示）
+      setTimeout(() => {
+        btnLogin.textContent = '登 录';
+        btnLogin.disabled = false;
+        btnLogin.style.opacity = '1';
+        // 真实接入时： window.location.href = '/training' 或初始化调解界面
+      }, 1600);
+
+    }, 800);
+  }
+
+  btnLogin.addEventListener('click', doLogin);
+
+  // 键盘回车登录
+  passwordInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doLogin();
+    }
+  });
+
+  usernameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      passwordInput.focus();
+    }
+  });
+
+  // ==================== 辅助链接 ====================
+  forgotLink.addEventListener('click', () => {
+    showToast('请联系管理员重置密码');
+  });
+
+  registerLink.addEventListener('click', () => {
+    showToast('注册通道暂未开放');
+  });
+
+  // ==================== 初始聚焦 ====================
+  // 移动端谨慎自动聚焦，避免弹起键盘遮挡界面
+  // 延迟并仅在无触摸时聚焦
+  if (window.matchMedia('(hover: hover)').matches) {
+    setTimeout(() => usernameInput.focus(), 400);
+  }
+
+  // ==================== 防止背景滚动穿透 ====================
+  document.querySelector('.login-wrap').addEventListener('touchmove', (e) => {
+    // 允许内部滚动，但阻止冒泡到body
+    e.stopPropagation();
+  }, { passive: false });
+
+  window.addEventListener('touchmove', (e) => {
+    if (e.target.closest('.login-wrap')) return;
+    e.preventDefault();
+  }, { passive: false });
+
+</script>
+
+</body>
+</html>
