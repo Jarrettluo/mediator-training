@@ -1,7 +1,7 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.2-20260930";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.2-20260930";
-import { APP_VERSION } from "../version.js?v=v0.0.2-20260930";
+import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.3-20261001";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.3-20261001";
+import { APP_VERSION } from "../version.js?v=v0.0.3-20261001";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };

@@ -3,7 +3,7 @@
 基于阿里云 Qwen-Audio Realtime 的消费纠纷调解技能训练应用：与 2 个 AI NPC（消费者 / 经营者）
 实时语音角色扮演，训练结束后由 LLM 自动给出四维度评分与改进建议。
 
-版本：**v0.0.2-20260930**
+版本：**v0.0.3-20261001**
 
 ## 功能
 
@@ -93,7 +93,8 @@ PYTHONPATH="C:/Project/python/消费者调解" ../.venv/Scripts/python.exe \
 - **注册 / 登录**：`register.html` 用手机号 + 密码（≥6 位）注册，昵称选填（不填显示脱敏手机号）；
   手机号匹配 `^1\d{10}$`，重复注册返回 409。登录走 `login.html`。
 - **种子管理员**：`.env` 的 `ADMIN_USERNAME`（默认 `admin`）在启动时写入 `users` 表，
-  密码即 `ADMIN_PASSWORD_HASH`；管理员用 `admin` 作为手机号登录（不占用 11 位手机号空间）。
+  密码即 `ADMIN_PASSWORD_HASH`；管理员在登录页输入账号名 `admin` 登录（登录框同时接受
+  11 位手机号与管理员账号名，不占用手机号空间）。
 - **角色**：`admin` / `mediator`。三重守卫 —— 前端 `requireAdmin()`（页面跳走）、
   服务端 `_admin_page`（非 admin 直开 `admin.html` / `user-detail.html` 时 302 回首页）、
   接口 `require_admin`（非 admin 调 `/api/users*` 返回 403）。

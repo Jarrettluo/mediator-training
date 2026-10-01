@@ -1,6 +1,6 @@
 // 登录页逻辑：表单校验 → POST /api/auth/login → 成功跳首页
-import { login } from "../api.js?v=v0.0.2-20260930";
-import { APP_VERSION } from "../version.js?v=v0.0.2-20260930";
+import { login } from "../api.js?v=v0.0.3-20261001";
+import { APP_VERSION } from "../version.js?v=v0.0.3-20261001";
 
 // 版本页脚(单一来源 version.js,避免与设置页漂移)
 document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
@@ -31,23 +31,23 @@ $("togglePw").addEventListener("click", () => {
   $("password").setSelectionRange(val.length, val.length);
 });
 
-// 手机号输入只保留数字，限 11 位
-$("phone").addEventListener("input", (e) => {
-  const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
-  if (e.target.value !== digits) e.target.value = digits;
-});
+// 不做数字过滤：普通用户输 11 位手机号，管理员输账号名（如 admin）。
+// 粘贴的带分隔符手机号（如 138-0013-8000）先归一再去校验。
 
 async function doLogin() {
-  const phone = $("phone").value.trim();
+  let account = $("phone").value.trim();
+  if (/^[\d\s-]+$/.test(account)) account = account.replace(/[\s-]/g, ""); // 纯数字输入：剔掉空格/连字符
   const password = $("password").value;
 
-  if (!/^1\d{10}$/.test(phone)) { showToast("请输入正确的 11 位手机号"); $("phone").focus(); return; }
+  if (!account) { showToast("请输入手机号或管理员账号"); $("phone").focus(); return; }
+  // 纯数字须为 11 位手机号；含字母的视为管理员账号名，直接提交（由后端校验）
+  if (/^\d+$/.test(account) && !/^1\d{10}$/.test(account)) { showToast("请输入正确的 11 位手机号"); $("phone").focus(); return; }
   if (!password) { showToast("请输入密码"); $("password").focus(); return; }
 
   const btn = $("btnLogin");
   btn.disabled = true;
   btn.textContent = "登录中…";
-  const res = await login(phone, password);
+  const res = await login(account, password);
   btn.disabled = false;
   btn.textContent = "登 录";
 
@@ -57,7 +57,7 @@ async function doLogin() {
   } else if (res.status === 429) {
     showToast("尝试过于频繁，请稍后再试");
   } else if (res.status === 401) {
-    showToast("手机号或密码错误");
+    showToast("账号或密码错误");
   } else if (res.status === 403) {
     showToast("账号已被禁用，请联系管理员");
   } else {

@@ -1,7 +1,7 @@
-import { getHistory } from "../api.js?v=v0.0.2-20260930";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.2-20260930";
-import { clampScore, reviewBadge } from "../score.js?v=v0.0.2-20260930";
-import { formatUtcTimestamp } from "../time.js?v=v0.0.2-20260930";
+import { getHistory } from "../api.js?v=v0.0.3-20261001";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.3-20261001";
+import { clampScore, reviewBadge } from "../score.js?v=v0.0.3-20261001";
+import { formatUtcTimestamp } from "../time.js?v=v0.0.3-20261001";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");

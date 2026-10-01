@@ -230,7 +230,7 @@ async def login(req: LoginRequest, request: Request):
         raise HTTPException(429, "尝试过于频繁，请稍后再试")
     user = await asyncio.to_thread(get_user_by_phone, req.phone)
     if not user or not await asyncio.to_thread(verify_password, req.password, user["password_hash"]):
-        raise HTTPException(401, "手机号或密码错误")
+        raise HTTPException(401, "账号或密码错误")
     if user.get("status") != "active":
         raise HTTPException(403, "账号已被禁用")
     await asyncio.to_thread(update_last_login, user["uid"])

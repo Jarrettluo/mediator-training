@@ -1,6 +1,6 @@
 // 注册页逻辑：表单校验 → POST /api/auth/register → 成功自动登录跳转 index.html
-import { register } from "../api.js?v=v0.0.2-20260930";
-import { APP_VERSION } from "../version.js?v=v0.0.2-20260930";
+import { register } from "../api.js?v=v0.0.3-20261001";
+import { APP_VERSION } from "../version.js?v=v0.0.3-20261001";
 
 document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
 

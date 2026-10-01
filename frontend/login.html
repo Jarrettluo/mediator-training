@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="调解训练">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="./css/login.css?v=v0.0.2-20260930">
+  <link rel="stylesheet" href="./css/login.css?v=v0.0.3-20261001">
 </head>
 <body>
 <div class="app">
@@ -24,11 +24,11 @@
     </div>
     <div class="glass-card">
       <div class="field">
-        <label class="field-label" for="phone">手机号</label>
+        <label class="field-label" for="phone">手机号 / 管理员账号</label>
         <div class="field-input-wrap">
-          <div class="input-icon"><i class="fa-solid fa-mobile-screen"></i></div>
-          <input class="field-input" type="tel" id="phone" placeholder="请输入 11 位手机号"
-                 inputmode="numeric" autocomplete="tel" maxlength="11" autocapitalize="off" spellcheck="false">
+          <div class="input-icon"><i class="fa-solid fa-user"></i></div>
+          <input class="field-input" type="text" id="phone" placeholder="请输入手机号或管理员账号"
+                 autocomplete="username" autocapitalize="off" spellcheck="false">
         </div>
       </div>
       <div class="field">
@@ -64,6 +64,6 @@
     });
   }
 </script>
-<script type="module" src="./js/pages/login.js?v=v0.0.2-20260930"></script>
+<script type="module" src="./js/pages/login.js?v=v0.0.3-20261001"></script>
 </body>
 </html>
