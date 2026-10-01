@@ -1,8 +1,10 @@
-"""登录鉴权：单管理员凭据 + HMAC 签名 HttpOnly Cookie 会话。
+"""登录鉴权：多用户(users 表) + HMAC 签名 HttpOnly Cookie 会话。
 
 零第三方依赖（stdlib hmac/hashlib/secrets/base64）。
 - 密码：PBKDF2-SHA256 加盐，自描述字符串格式，比较走常数时间。
-- 会话：Cookie = base64(payload).hmac，payload 含 {username, exp}，验签 + 验过期。
+- 会话：Cookie = base64(payload).hmac，payload 含 {uid, exp}，验签 + 验过期。
+- require_auth 查库校验 status='active' 并返回 {uid, phone, nickname, role}；
+  require_admin 复用前者，非 admin 角色 403。
 """
 import base64
 import hashlib
@@ -11,9 +13,10 @@ import secrets
 import time
 from typing import Optional
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 
 from backend.config import settings
+from backend.db import get_user_by_uid
 
 COOKIE_NAME = "mt_session"
 SESSION_TTL_SECONDS = 7 * 24 * 3600  # 7 天
@@ -55,21 +58,15 @@ def verify_password(plaintext: str, stored: str) -> bool:
     return hmac.compare_digest(dk, expected)
 
 
-def authenticate_admin(username: str, password: str) -> bool:
-    """校验管理员凭据。用户名与密码都走常数时间比较，失败不区分是哪项错。"""
-    username_ok = hmac.compare_digest(username, settings.admin_username)
-    password_ok = verify_password(password, settings.admin_password_hash)
-    return username_ok and password_ok
-
-
 # ---------- 会话令牌 ----------
 
 def _sign(secret: bytes, payload_b64: str) -> str:
     return hmac.new(secret, payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
 
 
-def create_session_token(secret: str, username: str, ttl: int = SESSION_TTL_SECONDS) -> str:
-    payload = f"{username}.{int(time.time()) + ttl}"
+def create_session_token(secret: str, subject: str, ttl: int = SESSION_TTL_SECONDS) -> str:
+    """签发会话令牌。subject 为用户 uid(uid 不含 '.',rsplit('.',1) 安全)。"""
+    payload = f"{subject}.{int(time.time()) + ttl}"
     payload_b64 = _b64(payload.encode("utf-8"))
     return f"{payload_b64}.{_sign(secret.encode('utf-8'), payload_b64)}"
 
@@ -84,22 +81,41 @@ def verify_session_token(secret: str, token: Optional[str]) -> Optional[str]:
     if not hmac.compare_digest(sig, _sign(secret.encode("utf-8"), payload_b64)):
         return None
     try:
-        username, exp_s = _unb64(payload_b64).decode("utf-8").rsplit(".", 1)
+        subject, exp_s = _unb64(payload_b64).decode("utf-8").rsplit(".", 1)
         exp = int(exp_s)
     except (ValueError, UnicodeDecodeError):
         return None
     if time.time() > exp:
         return None
-    return username
+    return subject
 
 
 # ---------- FastAPI 依赖 ----------
 
-def require_auth(request: Request) -> str:
-    username = verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME))
-    if not username:
+def require_auth(request: Request) -> dict:
+    """验签 cookie → 查库校验状态,返回可公开的用户字段 {uid, phone, nickname, role}。
+
+    身份只认 session cookie,绝不认 URL 参数。禁用用户在此拦截(401)。
+    """
+    uid = verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME))
+    if not uid:
         raise HTTPException(status_code=401, detail="未登录")
-    return username
+    user = get_user_by_uid(uid)
+    if not user or user.get("status") != "active":
+        raise HTTPException(status_code=401, detail="未登录或账号已禁用")
+    return {
+        "uid": user["uid"],
+        "phone": user["phone"],
+        "nickname": user.get("nickname"),
+        "role": user["role"],
+    }
+
+
+def require_admin(user: dict = Depends(require_auth)) -> dict:
+    """管理员专用依赖:非 admin 角色 403。复用 require_auth 的查库结果,不重复查库。"""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="需要管理员权限")
+    return user
 
 
 # ---------- 登录限流（进程内，按 IP，5 次/分钟） ----------

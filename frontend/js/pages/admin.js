@@ -1,19 +1,16 @@
-// 管理中心（演示版）：两个标签页 —— 用户管理 + 案例历史。
-// 数据与历史卡片渲染集中在 ../demo-data.js，与用户详情页(user-detail)共用同一套。
-// 后端接通后：用户列表 → GET /api/users；案例历史 → GET /api/history；
-//              用户详情 → 跳 user-detail.html?uid=（详情的改角色/禁用 → PATCH /api/users/{uid}）。
+// 管理中心：两个标签页 —— 用户管理 + 案例历史。
+// 用户列表/详情动作走 /api/users*；案例历史走 /api/history（支持按用户过滤 + 排序）。
+// 渲染工具集中 ../users.js，与用户详情页共用同一套卡片样式。
+import { listUsers, listHistory } from "../api.js";
+import { requireAdmin } from "../auth-guard.js";
 import {
-  DEMO_USERS,
-  DEMO_HISTORY,
-  SELF_UID,
   escapeHtml,
   maskPhone,
   avatarInitial,
   avatarIndex,
   relTime,
-  historyFor,
   historyCardHtml,
-} from "../demo-data.js";
+} from "../users.js";
 
 const $app = document.getElementById("app");
 
@@ -40,7 +37,6 @@ function renderShell() {
       </div>
       <section class="admin__view" id="view-users"></section>
       <section class="admin__view" id="view-history" hidden></section>
-      <a class="demo-return" href="./register.html"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>演示 · 返回注册页</span></a>
     </main>
   `;
 }
@@ -74,16 +70,13 @@ function viewUsersHtml() {
 }
 
 function viewHistoryHtml() {
-  const options = ['<option value="all">全部用户</option>'];
-  for (const u of DEMO_USERS) {
-    const label = `${u.nickname || maskPhone(u.phone)}${u.role === "admin" ? "（管理员）" : ""}`;
-    options.push(`<option value="${escapeHtml(u.uid)}">${escapeHtml(label)}</option>`);
-  }
   return `
     <div class="admin-toolbar history-toolbar">
       <div class="filter-block">
         <span class="filter-block__label">筛选用户</span>
-        <select class="history-filter" id="history-filter">${options.join("")}</select>
+        <select class="history-filter" id="history-filter">
+          <option value="all">全部用户</option>
+        </select>
       </div>
       <div class="filter-block">
         <span class="filter-block__label">排序</span>
@@ -98,15 +91,27 @@ function viewHistoryHtml() {
   `;
 }
 
-// ============ 用户列表 ============
+// ============ 状态 ============
 
-const state = { tab: "users", userQuery: "", userFilter: "all", historyUser: "all", historySort: "time_desc" };
+const state = {
+  tab: "users",
+  userQuery: "",
+  userFilter: "all",
+  historyUser: "all",
+  historySort: "time_desc",
+  users: [],
+  history: [],
+  selfUid: null,
+};
+
+// 用户标签订阅：uid → 显示名（昵称优先，否则脱敏手机号）
+function userLabelOf(u) {
+  return u.nickname || maskPhone(u.phone);
+}
 
 function userCardHtml(u) {
-  const isSelf = u.uid === SELF_UID;
-  const name = u.nickname
-    ? `<span class="user-card__name">${escapeHtml(u.nickname)}</span>`
-    : `<span class="user-card__name--empty">未设置昵称</span>`;
+  const isSelf = u.uid === state.selfUid;
+  const name = `<span class="user-card__name">${escapeHtml(userLabelOf(u))}</span>`;
   const badges = [
     `<span class="badge ${u.role === "admin" ? "badge--admin" : "badge--mediator"}">${u.role === "admin" ? "管理员" : "调解员"}</span>`,
     `<span class="badge ${u.status === "disabled" ? "badge--disabled" : "badge--active"}">${u.status === "disabled" ? "已禁用" : "正常"}</span>`,
@@ -120,7 +125,7 @@ function userCardHtml(u) {
         <div class="user-card__phone">${escapeHtml(maskPhone(u.phone))}</div>
         <div class="user-card__meta">
           <span><i class="fa-regular fa-clock" aria-hidden="true"></i> 最后登录 ${relTime(u.last_login_at)}</span>
-          <span><i class="fa-solid fa-list-check" aria-hidden="true"></i> 案例 ${historyFor(u.uid).length}</span>
+          <span><i class="fa-solid fa-list-check" aria-hidden="true"></i> 案例 ${u.case_count ?? 0}</span>
         </div>
       </div>
       <i class="fa-solid fa-chevron-right user-card__chevron" aria-hidden="true"></i>
@@ -128,10 +133,11 @@ function userCardHtml(u) {
 }
 
 function renderStats() {
-  const admin = DEMO_USERS.filter((u) => u.role === "admin").length;
-  const mediator = DEMO_USERS.filter((u) => u.role === "mediator").length;
-  const disabled = DEMO_USERS.filter((u) => u.status === "disabled").length;
-  document.getElementById("stat-total").textContent = DEMO_USERS.length;
+  const users = state.users;
+  const admin = users.filter((u) => u.role === "admin").length;
+  const mediator = users.filter((u) => u.role === "mediator").length;
+  const disabled = users.filter((u) => u.status === "disabled").length;
+  document.getElementById("stat-total").textContent = users.length;
   document.getElementById("stat-admin").textContent = admin;
   document.getElementById("stat-mediator").textContent = mediator;
   document.getElementById("stat-disabled").textContent = disabled;
@@ -139,7 +145,7 @@ function renderStats() {
 
 function renderUserList() {
   const el = document.getElementById("user-list");
-  let list = [...DEMO_USERS];
+  let list = [...state.users];
   if (state.userFilter === "admin") list = list.filter((u) => u.role === "admin");
   else if (state.userFilter === "mediator") list = list.filter((u) => u.role === "mediator");
   else if (state.userFilter === "disabled") list = list.filter((u) => u.status === "disabled");
@@ -161,29 +167,40 @@ function renderUserList() {
 
 // ============ 案例历史列表 ============
 
-// 未评分(score=null)的排在分数排序的最末
-function scoreVal(item) {
-  return typeof item.score === "number" ? item.score : -1;
+function renderHistoryFilterOptions() {
+  const $select = document.getElementById("history-filter");
+  const options = ['<option value="all">全部用户</option>'];
+  for (const u of state.users) {
+    const label = `${userLabelOf(u)}${u.role === "admin" ? "（管理员）" : ""}`;
+    options.push(`<option value="${escapeHtml(u.uid)}">${escapeHtml(label)}</option>`);
+  }
+  $select.innerHTML = options.join("");
+  $select.value = state.historyUser;
 }
 
 function renderHistoryList() {
   const el = document.getElementById("history-list");
-  let items = [...DEMO_HISTORY];
-  if (state.historyUser !== "all") {
-    items = items.filter((i) => i.trainer_uid === state.historyUser);
-  }
-  if (state.historySort === "score_desc") {
-    items.sort((a, b) => scoreVal(b) - scoreVal(a));
-  } else if (state.historySort === "time_asc") {
-    items.sort((a, b) => a.started_at.localeCompare(b.started_at));
-  } else {
-    items.sort((a, b) => b.started_at.localeCompare(a.started_at));
-  }
+  const items = state.history;
   if (!items.length) {
     el.innerHTML = '<div class="user-list__empty">暂无案例记录</div>';
     return;
   }
-  el.innerHTML = items.map((i) => historyCardHtml(i, { showTrainer: true })).join("");
+  const labelByUid = new Map(state.users.map((u) => [u.uid, userLabelOf(u)]));
+  el.innerHTML = items
+    .map((i) => historyCardHtml(i, { showTrainer: true, trainerLabel: labelByUid.get(i.trainer) || i.trainer }))
+    .join("");
+}
+
+async function loadHistory() {
+  const el = document.getElementById("history-list");
+  try {
+    const uid = state.historyUser === "all" ? "" : state.historyUser;
+    state.history = await listHistory(200, state.historySort, uid);
+    document.getElementById("tab-history-count").textContent = state.history.length;
+    renderHistoryList();
+  } catch (err) {
+    el.innerHTML = '<div class="user-list__empty">加载失败，请刷新重试</div>';
+  }
 }
 
 // ============ 跳转用户详情 ============
@@ -203,15 +220,13 @@ function switchTab(tab) {
   document.getElementById("view-history").hidden = tab !== "history";
 }
 
-function init() {
+async function init() {
+  const me = await requireAdmin();
+  if (!me) return;
+  state.selfUid = me.uid;
   $app.innerHTML = renderShell();
-  document.getElementById("tab-users-count").textContent = DEMO_USERS.length;
-  document.getElementById("tab-history-count").textContent = DEMO_HISTORY.length;
   document.getElementById("view-users").innerHTML = viewUsersHtml();
   document.getElementById("view-history").innerHTML = viewHistoryHtml();
-  renderStats();
-  renderUserList();
-  renderHistoryList();
 
   document.querySelectorAll(".admin-tab").forEach((t) =>
     t.addEventListener("click", () => switchTab(t.dataset.tab))
@@ -231,12 +246,23 @@ function init() {
   });
   document.getElementById("history-filter").addEventListener("change", (e) => {
     state.historyUser = e.target.value;
-    renderHistoryList();
+    loadHistory();
   });
   document.getElementById("history-sort").addEventListener("change", (e) => {
     state.historySort = e.target.value;
-    renderHistoryList();
+    loadHistory();
   });
+
+  try {
+    state.users = await listUsers();
+    document.getElementById("tab-users-count").textContent = state.users.length;
+    renderStats();
+    renderUserList();
+    renderHistoryFilterOptions();
+  } catch (err) {
+    document.getElementById("user-list").innerHTML = '<div class="user-list__empty">加载失败，请刷新重试</div>';
+  }
+  await loadHistory();
 }
 
 init();

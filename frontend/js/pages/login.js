@@ -31,17 +31,23 @@ $("togglePw").addEventListener("click", () => {
   $("password").setSelectionRange(val.length, val.length);
 });
 
+// 手机号输入只保留数字，限 11 位
+$("phone").addEventListener("input", (e) => {
+  const digits = e.target.value.replace(/\D/g, "").slice(0, 11);
+  if (e.target.value !== digits) e.target.value = digits;
+});
+
 async function doLogin() {
-  const username = $("username").value.trim();
+  const phone = $("phone").value.trim();
   const password = $("password").value;
 
-  if (!username) { showToast("请输入用户名"); $("username").focus(); return; }
+  if (!/^1\d{10}$/.test(phone)) { showToast("请输入正确的 11 位手机号"); $("phone").focus(); return; }
   if (!password) { showToast("请输入密码"); $("password").focus(); return; }
 
   const btn = $("btnLogin");
   btn.disabled = true;
   btn.textContent = "登录中…";
-  const res = await login(username, password);
+  const res = await login(phone, password);
   btn.disabled = false;
   btn.textContent = "登 录";
 
@@ -51,9 +57,11 @@ async function doLogin() {
   } else if (res.status === 429) {
     showToast("尝试过于频繁，请稍后再试");
   } else if (res.status === 401) {
-    showToast("用户名或密码错误");
+    showToast("手机号或密码错误");
+  } else if (res.status === 403) {
+    showToast("账号已被禁用，请联系管理员");
   } else {
-    showToast("登录失败，请稍后再试");
+    showToast(res.detail || "登录失败，请稍后再试");
   }
 }
 
@@ -61,12 +69,12 @@ $("btnLogin").addEventListener("click", doLogin);
 $("password").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); doLogin(); }
 });
-$("username").addEventListener("keydown", (e) => {
+$("phone").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); $("password").focus(); }
 });
 $("forgotLink").addEventListener("click", () => showToast("请联系管理员重置密码"));
-$("registerLink").addEventListener("click", () => showToast("注册通道暂未开放"));
+$("registerLink").addEventListener("click", () => { window.location.href = "./register.html"; });
 
 if (window.matchMedia("(hover: hover)").matches) {
-  setTimeout(() => $("username").focus(), 400);
+  setTimeout(() => $("phone").focus(), 400);
 }

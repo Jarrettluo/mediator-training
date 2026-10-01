@@ -1,8 +1,8 @@
-// 注册页逻辑（演示版）：表单校验 → 成功 toast。
-// 真实版本在此处调用 POST /api/auth/register，成功后自动登录跳转 index.html。
+// 注册页逻辑：表单校验 → POST /api/auth/register → 成功自动登录跳转 index.html
+import { register } from "../api.js";
 import { APP_VERSION } from "../version.js";
 
-document.querySelector(".footer-note").textContent = `${APP_VERSION} · 演示版 · 注册接口待接后端`;
+document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
 
 const $ = (id) => document.getElementById(id);
 const $toast = $("toast");
@@ -55,11 +55,18 @@ async function doRegister() {
   const btn = $("btnRegister");
   btn.disabled = true;
   btn.textContent = "注册中…";
-  // 演示：真实版本为 await register(phone, nickname, password) 后跳转
-  await new Promise((r) => setTimeout(r, 600));
+  const res = await register(phone, password, nickname);
   btn.disabled = false;
   btn.textContent = "注册并登录";
-  showToast(`✓ 注册成功（演示）${nickname ? "，欢迎 " + nickname : ""}`);
+
+  if (res.ok) {
+    showToast("✓ 注册成功，进入训练系统", 1200);
+    setTimeout(() => { window.location.href = "./index.html"; }, 600);
+  } else if (res.status === 409) {
+    showToast("该手机号已注册，请直接登录");
+  } else {
+    showToast(res.detail || "注册失败，请稍后再试");
+  }
 }
 
 $("btnRegister").addEventListener("click", doRegister);

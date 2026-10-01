@@ -64,14 +64,13 @@ function reviewRailHtml(item) {
 
 function historyCardHtml(item) {
   const summary = summaryOneLine(item.case_summary);
-  const trainer = item.trainer ? `${escapeHtml(item.trainer)} · ` : "";
   return `
     <a class="history-item" href="./history-detail.html?session_id=${encodeURIComponent(item.session_id)}">
       <div class="history-item__body">
         <div class="history-item__title">${escapeHtml(item.case_title || item.case_id)}</div>
         ${summary ? `<div class="history-item__summary">${escapeHtml(summary)}</div>` : ""}
         <div class="history-item__meta">
-          <span>${trainer}${formatUtcTimestamp(item.started_at)} · ${durationLabel(item.started_at, item.ended_at)}</span>
+          <span>${formatUtcTimestamp(item.started_at)} · ${durationLabel(item.started_at, item.ended_at)}</span>
           ${item.difficulty_label ? `<span class="history-item__tag">${escapeHtml(item.difficulty_label)}</span>` : ""}
         </div>
       </div>

@@ -14,27 +14,46 @@ from backend.db import (
 )
 
 
-def list_all(limit: int = 50) -> list[dict]:
-    """列出所有历史(按开始时间倒序),带案例标题/简介/难度与评分结果。"""
+def list_all(
+    limit: int = 50,
+    sort: str = "time_desc",
+    uid: Optional[str] = None,
+) -> list[dict]:
+    """列出所有历史(默认按开始时间倒序),带案例标题/简介/难度与评分结果。
+
+    sort: time_desc | time_asc | score_desc(未评分 score IS NULL 排最末)。
+    uid:  按训练人(users.uid 存入 sessions.username)过滤,None 表示全部。
+    """
+    # ORDER BY 子句是有限白名单拼装,不来自用户输入的原始字符串。
+    order_by = {
+        "time_desc": "s.started_at DESC",
+        "time_asc": "s.started_at ASC",
+        "score_desc": "(r.score IS NULL), r.score DESC, s.started_at DESC",
+    }.get(sort, "s.started_at DESC")
+
+    sql = f"""
+        SELECT
+          s.session_id, s.case_id, s.username AS trainer,
+          s.started_at, s.ended_at, s.current_round,
+          c.title AS case_title, c.summary AS case_summary,
+          c.difficulty AS difficulty, c.difficulty_label AS difficulty_label,
+          r.score AS score, r.status AS review_status
+        FROM sessions s
+        LEFT JOIN cases c ON c.case_id = s.case_id
+        LEFT JOIN session_reviews r ON r.session_id = s.session_id
+        WHERE s.ended_at IS NOT NULL"""
+
+    params: list = []
+    if uid:
+        sql += "\n AND s.username = ?"
+        params.append(uid)
+
+    sql += f"\n ORDER BY {order_by}\n LIMIT ?"
+    params.append(limit)
+
     conn = get_connection()
     try:
-        rows = conn.execute(
-            """
-            SELECT
-              s.session_id, s.case_id, s.username AS trainer,
-              s.started_at, s.ended_at, s.current_round,
-              c.title AS case_title, c.summary AS case_summary,
-              c.difficulty AS difficulty, c.difficulty_label AS difficulty_label,
-              r.score AS score, r.status AS review_status
-            FROM sessions s
-            LEFT JOIN cases c ON c.case_id = s.case_id
-            LEFT JOIN session_reviews r ON r.session_id = s.session_id
-            WHERE s.ended_at IS NOT NULL
-            ORDER BY s.started_at DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
+        rows = conn.execute(sql, params).fetchall()
         return [dict(r) for r in rows]
     finally:
         conn.close()

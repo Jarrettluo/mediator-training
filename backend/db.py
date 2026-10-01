@@ -1,6 +1,7 @@
 """SQLite 数据库初始化与基础操作"""
 import json
 import os
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from typing import Optional
@@ -21,7 +22,11 @@ def get_connection() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    """初始化数据库表结构"""
+    """初始化数据库表结构,并幂等播种管理员(users 表一行 role='admin')。
+
+    播种内联在此,保证「重置库 → init_db」这一测试/启动通用路径后 users 表
+    始终有种子管理员,鉴权依赖(require_auth 查库)才成立。
+    """
     os.makedirs(os.path.dirname(get_db_path()) or ".", exist_ok=True)
     conn = get_connection()
     try:
@@ -89,11 +94,23 @@ def init_db() -> None:
           PRIMARY KEY (case_id, npc_id),
           FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE
         );
+
+        CREATE TABLE IF NOT EXISTS users (
+          uid TEXT PRIMARY KEY,
+          phone TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          nickname TEXT,
+          role TEXT NOT NULL DEFAULT 'mediator',
+          status TEXT NOT NULL DEFAULT 'active',
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          last_login_at TIMESTAMP
+        );
         """)
         _migrate(conn)
         conn.commit()
     finally:
         conn.close()
+    seed_admin()
 
 
 def _migrate(conn: sqlite3.Connection) -> None:
@@ -114,7 +131,7 @@ def reset_db() -> None:
 
 
 def create_session_row(session_id: str, case_id: str, username: Optional[str] = None) -> None:
-    """创建 session 行。username 为训练人员(登录用户名),老库无此列时靠 _migrate 补齐。"""
+    """创建 session 行。username 为训练人员 uid,老库无此列时靠 _migrate 补齐。"""
     conn = get_connection()
     try:
         conn.execute(
@@ -122,6 +139,149 @@ def create_session_row(session_id: str, case_id: str, username: Optional[str] = 
             (session_id, case_id, username),
         )
         conn.commit()
+    finally:
+        conn.close()
+
+
+# ---------- 用户(users) ----------
+
+def seed_admin() -> None:
+    """幂等播种管理员:按 .env 的 admin_username / admin_password_hash 维护一行 role='admin'。
+
+    - uid == phone == admin_username,保证老历史 sessions.username='admin' 与新会话连续;
+    - 已存在时只刷新 password_hash(改 .env 密码后重启生效),绝不覆盖 role/status(防误降权)。
+    """
+    uid = settings.admin_username
+    conn = get_connection()
+    try:
+        exists = conn.execute("SELECT uid FROM users WHERE uid = ?", (uid,)).fetchone()
+        if exists:
+            conn.execute(
+                "UPDATE users SET password_hash = ? WHERE uid = ?",
+                (settings.admin_password_hash, uid),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO users (uid, phone, password_hash, nickname, role, status)"
+                " VALUES (?, ?, ?, ?, 'admin', 'active')",
+                (uid, uid, settings.admin_password_hash, "管理员"),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def create_user(phone: str, password_hash: str, nickname: Optional[str] = None) -> str:
+    """新建调解员账号,返回 uid。role='mediator', status='active'。"""
+    uid = f"u_{secrets.token_hex(6)}"
+    conn = get_connection()
+    try:
+        conn.execute(
+            "INSERT INTO users (uid, phone, password_hash, nickname, role, status)"
+            " VALUES (?, ?, ?, ?, 'mediator', 'active')",
+            (uid, phone, password_hash, nickname or None),
+        )
+        conn.commit()
+        return uid
+    finally:
+        conn.close()
+
+
+def get_user_by_uid(uid: str) -> Optional[dict]:
+    """按 uid 取用户(含 password_hash,供鉴权内部比对;对外返回前须剔除)。不存在返回 None。"""
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM users WHERE uid = ?", (uid,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_user_by_phone(phone: str) -> Optional[dict]:
+    """按手机号取用户(登录用)。不存在返回 None。"""
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def _public_user(d: dict) -> dict:
+    """剔除 password_hash,返回可公开给前端的用户字段。"""
+    d.pop("password_hash", None)
+    return d
+
+
+def list_users(search: str = "", role: str = "", status: str = "") -> list[dict]:
+    """列出用户(管理员用),按 search(手机号/昵称 LIKE)、role、status 过滤,附 case_count。"""
+    q = (
+        "SELECT u.*,"
+        "  (SELECT COUNT(*) FROM sessions s WHERE s.username = u.uid) AS case_count"
+        " FROM users u WHERE 1=1"
+    )
+    params: list = []
+    if search:
+        q += " AND (u.phone LIKE ? OR u.nickname LIKE ?)"
+        like = f"%{search}%"
+        params += [like, like]
+    if role:
+        q += " AND u.role = ?"
+        params.append(role)
+    if status:
+        q += " AND u.status = ?"
+        params.append(status)
+    q += " ORDER BY u.created_at ASC, u.uid ASC"
+    conn = get_connection()
+    try:
+        rows = conn.execute(q, params).fetchall()
+        return [_public_user(dict(r)) for r in rows]
+    finally:
+        conn.close()
+
+
+def update_user(uid: str, *, role: Optional[str] = None, status: Optional[str] = None) -> bool:
+    """更新用户角色/状态。返回是否有行被更新。"""
+    sets: list[str] = []
+    params: list = []
+    if role is not None:
+        sets.append("role = ?")
+        params.append(role)
+    if status is not None:
+        sets.append("status = ?")
+        params.append(status)
+    if not sets:
+        return False
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            f"UPDATE users SET {', '.join(sets)} WHERE uid = ?", [*params, uid]
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def update_last_login(uid: str) -> None:
+    """登录成功后刷新 last_login_at。"""
+    conn = get_connection()
+    try:
+        conn.execute("UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE uid = ?", (uid,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def update_user_password(uid: str, password_hash: str) -> bool:
+    """重置用户密码(管理员用)。返回是否有行被更新。"""
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            "UPDATE users SET password_hash = ? WHERE uid = ?", (password_hash, uid)
+        )
+        conn.commit()
+        return cur.rowcount > 0
     finally:
         conn.close()
 

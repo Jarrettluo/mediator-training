@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from backend.main import app
 from backend import config as config_module
 from backend import auth as auth_module
+from backend import db as db_module
 from backend.auth import (
     COOKIE_NAME,
     hash_password, verify_password,
@@ -30,23 +31,23 @@ def test_verify_password_malformed_is_false():
 # ---------- 会话令牌 ----------
 
 def test_token_roundtrip():
-    t = create_session_token("secret", "admin")
-    assert verify_session_token("secret", t) == "admin"
+    t = create_session_token("secret", "u_abc")
+    assert verify_session_token("secret", t) == "u_abc"
 
 
 def test_token_tamper_rejected():
-    t = create_session_token("secret", "admin")
+    t = create_session_token("secret", "u_abc")
     payload, sig = t.split(".")
     assert verify_session_token("secret", payload + "." + "0" * len(sig)) is None
 
 
 def test_token_wrong_secret_rejected():
-    t = create_session_token("secret-a", "admin")
+    t = create_session_token("secret-a", "u_abc")
     assert verify_session_token("secret-b", t) is None
 
 
 def test_token_expired_rejected():
-    t = create_session_token("secret", "admin", ttl=-1)  # 立即过期
+    t = create_session_token("secret", "u_abc", ttl=-1)  # 立即过期
     assert verify_session_token("secret", t) is None
 
 
@@ -57,29 +58,37 @@ def test_token_none_rejected():
 # ---------- HTTP 接口 ----------
 
 @pytest.fixture
-def admin_creds(monkeypatch):
-    """把全局 settings 换成已知口令，隔离真实 .env 值。"""
+def admin_db(monkeypatch, tmp_path):
+    """隔离 SQLite 并播种管理员(phone=admin / 密码 test-pw),并固定 secret。"""
+    monkeypatch.setattr(config_module.settings, "sqlite_path", str(tmp_path / "test.db"))
     monkeypatch.setattr(config_module.settings, "admin_username", "admin")
     monkeypatch.setattr(config_module.settings, "admin_password_hash", hash_password("test-pw"))
     monkeypatch.setattr(config_module.settings, "session_secret", "test-secret-key")
+    db_module.init_db()  # 建表 + 播种 admin(uid=phone='admin')
+    auth_module._login_limiter._hits.clear()  # 登录限流是进程级单例,跨测试累计,这里清空
+    yield
+    db_module.reset_db()
 
 
-def _auth_cookies():
+def _admin_cookies():
     token = create_session_token("test-secret-key", "admin")
     return {COOKIE_NAME: token}
 
 
-def test_login_success_sets_cookie(admin_creds):
+def test_login_success_sets_cookie(admin_db):
     client = TestClient(app)
-    r = client.post("/api/auth/login", json={"username": "admin", "password": "test-pw"})
+    r = client.post("/api/auth/login", json={"phone": "admin", "password": "test-pw"})
     assert r.status_code == 200
-    assert r.json() == {"ok": True}
+    body = r.json()
+    assert body["ok"] is True
+    assert body["uid"] == "admin"
+    assert body["role"] == "admin"
     assert COOKIE_NAME in r.cookies
 
 
-def test_login_wrong_password_401(admin_creds):
+def test_login_wrong_password_401(admin_db):
     client = TestClient(app)
-    r = client.post("/api/auth/login", json={"username": "admin", "password": "nope"})
+    r = client.post("/api/auth/login", json={"phone": "admin", "password": "nope"})
     assert r.status_code == 401
 
 
@@ -89,28 +98,31 @@ def test_protected_endpoint_requires_auth():
     assert r.status_code == 401
 
 
-def test_auth_me_unauthenticated(admin_creds):
+def test_auth_me_unauthenticated(admin_db):
     client = TestClient(app)
     r = client.get("/api/auth/me")
     assert r.status_code == 200
     assert r.json() == {"authenticated": False}
 
 
-def test_auth_me_authenticated(admin_creds):
+def test_auth_me_authenticated(admin_db):
     client = TestClient(app)
-    client.cookies.set(COOKIE_NAME, _auth_cookies()[COOKIE_NAME])
+    client.cookies.set(COOKIE_NAME, _admin_cookies()[COOKIE_NAME])
     r = client.get("/api/auth/me")
     assert r.status_code == 200
-    assert r.json() == {"authenticated": True}
+    body = r.json()
+    assert body["authenticated"] is True
+    assert body["uid"] == "admin"
+    assert body["role"] == "admin"
 
 
-def test_login_rate_limited(admin_creds):
+def test_login_rate_limited(admin_db):
     client = TestClient(app)
     auth_module._login_limiter._hits.clear()
     for _ in range(5):
-        r = client.post("/api/auth/login", json={"username": "admin", "password": "test-pw"})
+        r = client.post("/api/auth/login", json={"phone": "admin", "password": "test-pw"})
         assert r.status_code == 200
-    r = client.post("/api/auth/login", json={"username": "admin", "password": "test-pw"})
+    r = client.post("/api/auth/login", json={"phone": "admin", "password": "test-pw"})
     assert r.status_code == 429
 
 

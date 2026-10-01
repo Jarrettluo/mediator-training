@@ -79,7 +79,8 @@ def test_protected_pages_redirect_to_login_when_unauthenticated():
     """
     client = TestClient(app)
     for path in ("/", "/index.html", "/session.html", "/history.html",
-                 "/history-detail.html", "/settings.html"):
+                 "/history-detail.html", "/settings.html", "/admin.html",
+                 "/user-detail.html"):
         r = client.get(path, follow_redirects=False)
         assert r.status_code == 302, f"{path} -> {r.status_code}"
         assert r.headers["location"].endswith("/login.html"), path
@@ -335,7 +336,7 @@ async def test_create_session_lock_serializes_capacity_check(sample_case_config,
 
     async def call():
         try:
-            await main_module.create_session(req, username="admin")
+            await main_module.create_session(req, user={"uid": "admin", "role": "admin"})
             return 200
         except main_module.HTTPException as e:
             return e.status_code

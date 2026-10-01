@@ -78,6 +78,7 @@
 .ud-btn--ghost { color: var(--color-primary); background: var(--color-primary-soft); border: 1px solid rgba(37, 99, 235, 0.2); }
 .ud-btn--danger { color: var(--color-mic); background: var(--color-mic-soft); border: 1px solid rgba(220, 38, 38, 0.18); }
 .ud-btn--success { color: var(--color-consumer); background: var(--color-consumer-soft); border: 1px solid rgba(15, 118, 110, 0.2); }
+.ud-btn--reset { color: var(--color-evaluator); background: var(--color-evaluator-soft); border: 1px solid rgba(109, 40, 217, 0.2); }
 .ud-btn:disabled { opacity: 0.5; }
 
 .profile-note { color: var(--text-muted); font-size: var(--text-xs); text-align: center; padding: 8px 0; }
@@ -93,3 +94,43 @@
 }
 
 .section-title .count { color: var(--text-muted); font-weight: 600; font-size: var(--text-xs); }
+
+/* 重置密码弹层 */
+.pw-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.pw-modal__dialog {
+  width: min(340px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.pw-modal__title { font-size: var(--text-md); font-weight: 700; }
+
+.pw-modal__input {
+  width: 100%;
+  padding: 12px;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.pw-modal__actions { display: flex; gap: 10px; }
+.pw-modal__actions .ud-btn { flex: 1; }

@@ -14,7 +14,7 @@ function escapeAttr(s) {
   return escapeHtml(s).replace(/"/g, "&quot;");
 }
 
-function renderShell() {
+function renderShell(user) {
   return `
     <div class="top-bar">
       <div class="top-bar__title"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>设置</span></div>
@@ -89,6 +89,11 @@ function renderShell() {
           <span class="settings__label">当前登录</span>
           <button class="settings__btn settings__btn--danger" id="logout-btn" type="button">退出登录</button>
         </div>
+        ${user.role === "admin" ? `
+        <div class="settings__item">
+          <span class="settings__label">管理中心</span>
+          <a class="settings__btn" href="./admin.html">进入管理</a>
+        </div>` : ""}
       </section>
     </main>
   `;
@@ -407,9 +412,9 @@ async function doConfirm(originalNpcs) {
 }
 
 async function init() {
-  const ok = await ensureAuthed();
-  if (!ok) return;
-  $app.innerHTML = renderShell();
+  const user = await ensureAuthed();
+  if (!user) return;
+  $app.innerHTML = renderShell(user);
   await checkHealth();
   renderCaseList();
   document.getElementById("clear-cache").addEventListener("click", clearCache);

@@ -31,6 +31,13 @@ from backend.db import (
     get_case_from_db,
     list_cases_from_db,
     delete_case_from_db,
+    create_user,
+    get_user_by_uid,
+    get_user_by_phone,
+    list_users,
+    update_user,
+    update_last_login,
+    update_user_password,
 )
 from backend.history_store import (
     list_all as list_history,
@@ -39,11 +46,13 @@ from backend.history_store import (
 )
 from backend.auth import (
     COOKIE_NAME,
-    authenticate_admin,
+    hash_password,
+    verify_password,
     create_session_token,
     verify_session_token,
     is_login_allowed,
     require_auth,
+    require_admin,
     validate_prod_secrets,
     _RateLimiter,
 )
@@ -116,7 +125,7 @@ async def _reaper_loop() -> None:
 async def lifespan(app: FastAPI):
     # 生产配置防线:占位/弱密钥 fail-fast,避免带上线后被人伪造登录。
     validate_prod_secrets()
-    init_db()
+    init_db()  # 建表 + 幂等播种管理员 users 行(seed_admin 内联)
     # 种子导入:scripts/*/ → cases 表(source='seed')。DB 为主,文件仅启动时兜底。
     # 坏一个种子就 fail-fast(抛 CaseLoadError),不静默跳过。
     try:
@@ -177,8 +186,41 @@ async def revalidate_frontend_assets(request: Request, call_next):
 # ============ REST API ============
 
 class LoginRequest(BaseModel):
-    username: str
+    phone: str
     password: str
+
+
+class RegisterRequest(BaseModel):
+    phone: str
+    password: str
+    nickname: Optional[str] = None
+
+
+def _public_user(user: dict) -> dict:
+    """剔除敏感字段,返回可公开的用户对象。"""
+    return {
+        "uid": user["uid"],
+        "phone": user["phone"],
+        "nickname": user.get("nickname"),
+        "role": user["role"],
+    }
+
+
+def _auth_response(user: dict) -> JSONResponse:
+    """登录/注册成功后复用:签出 uid 会话 cookie 并返回 {ok, uid, nickname, role}。"""
+    token = create_session_token(settings.session_secret, user["uid"])
+    resp = JSONResponse({
+        "ok": True,
+        "uid": user["uid"],
+        "nickname": user.get("nickname"),
+        "role": user["role"],
+    })
+    resp.set_cookie(
+        COOKIE_NAME, token,
+        httponly=True, samesite="lax", secure=settings.secure_cookies,
+        max_age=7 * 24 * 3600, path="/",
+    )
+    return resp
 
 
 @app.post("/api/auth/login")
@@ -186,16 +228,27 @@ async def login(req: LoginRequest, request: Request):
     ip = request.client.host if request.client else "unknown"
     if not is_login_allowed(ip):
         raise HTTPException(429, "尝试过于频繁，请稍后再试")
-    if not authenticate_admin(req.username, req.password):
-        raise HTTPException(401, "用户名或密码错误")
-    token = create_session_token(settings.session_secret, settings.admin_username)
-    resp = JSONResponse({"ok": True})
-    resp.set_cookie(
-        COOKIE_NAME, token,
-        httponly=True, samesite="lax", secure=settings.secure_cookies,
-        max_age=7 * 24 * 3600, path="/",
-    )
-    return resp
+    user = get_user_by_phone(req.phone)
+    if not user or not verify_password(req.password, user["password_hash"]):
+        raise HTTPException(401, "手机号或密码错误")
+    if user.get("status") != "active":
+        raise HTTPException(403, "账号已被禁用")
+    await asyncio.to_thread(update_last_login, user["uid"])
+    return _auth_response(user)
+
+
+@app.post("/api/auth/register")
+async def register(req: RegisterRequest):
+    phone = req.phone.strip()
+    if not re.fullmatch(r"1\d{10}", phone):
+        raise HTTPException(422, "手机号须为 11 位且以 1 开头")
+    if len(req.password) < 6:
+        raise HTTPException(422, "密码至少 6 位")
+    nickname = (req.nickname or "").strip() or None
+    if get_user_by_phone(phone):
+        raise HTTPException(409, "该手机号已注册")
+    uid = await asyncio.to_thread(create_user, phone, hash_password(req.password), nickname)
+    return _auth_response({"uid": uid, "nickname": nickname, "role": "mediator"})
 
 
 @app.post("/api/auth/logout")
@@ -207,8 +260,75 @@ async def logout():
 
 @app.get("/api/auth/me")
 async def auth_me(request: Request):
-    username = verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME))
-    return {"authenticated": username is not None}
+    uid = verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME))
+    if not uid:
+        return {"authenticated": False}
+    user = get_user_by_uid(uid)
+    if not user or user.get("status") != "active":
+        return {"authenticated": False}
+    return {"authenticated": True, **_public_user(user)}
+
+
+# ============ 管理员用户管理 ============
+
+@app.get("/api/users", dependencies=[Depends(require_admin)])
+async def api_list_users(search: str = "", role: str = "", status: str = ""):
+    """管理员列出用户(附各自案例数),支持搜索/角色/状态过滤。"""
+    return await asyncio.to_thread(list_users, search, role, status)
+
+
+@app.get("/api/users/{uid}", dependencies=[Depends(require_admin)])
+async def api_get_user(uid: str):
+    """管理员查看某用户详情 + 该用户的案例历史。"""
+    user = await asyncio.to_thread(get_user_by_uid, uid)
+    if not user:
+        raise HTTPException(404, "用户不存在")
+    history = await asyncio.to_thread(list_history, 200, "time_desc", uid)
+    return {
+        **_public_user(user),
+        "status": user["status"],
+        "created_at": user.get("created_at"),
+        "last_login_at": user.get("last_login_at"),
+        "case_count": len(history),
+        "history": history,
+    }
+
+
+class PatchUserReq(BaseModel):
+    role: Optional[str] = None
+    status: Optional[str] = None
+
+
+@app.patch("/api/users/{uid}")
+async def api_patch_user(uid: str, req: PatchUserReq, user: dict = Depends(require_admin)):
+    """管理员修改用户角色/状态;禁止修改自己(防误降权/锁死)。"""
+    if uid == user["uid"]:
+        raise HTTPException(403, "不能修改当前登录账号")
+    if req.role is not None and req.role not in ("admin", "mediator"):
+        raise HTTPException(422, "无效的角色")
+    if req.status is not None and req.status not in ("active", "disabled"):
+        raise HTTPException(422, "无效的状态")
+    updated = await asyncio.to_thread(update_user, uid, role=req.role, status=req.status)
+    if not updated:
+        raise HTTPException(404, "用户不存在")
+    return {"ok": True}
+
+
+class ResetPasswordReq(BaseModel):
+    password: str
+
+
+@app.post("/api/users/{uid}/reset-password", dependencies=[Depends(require_admin)])
+async def api_reset_password(uid: str, req: ResetPasswordReq):
+    """管理员重置某用户密码。允许重置自己(改密码不会锁死账号)。"""
+    if len(req.password) < 6:
+        raise HTTPException(422, "密码至少 6 位")
+    updated = await asyncio.to_thread(
+        update_user_password, uid, hash_password(req.password)
+    )
+    if not updated:
+        raise HTTPException(404, "用户不存在")
+    return {"ok": True}
 
 
 @app.get("/api/health")
@@ -316,8 +436,8 @@ def _validate_case_field_sizes(case: CaseConfig) -> None:
 
 
 @app.post("/api/cases")
-async def create_case(request: Request, username: str = Depends(require_auth)):
-    """把(编辑后的)案例 JSON 入库。case_id 可空,后台生成 case_<hex8>。记录上传人 = 登录用户名。"""
+async def create_case(request: Request, user: dict = Depends(require_auth)):
+    """把(编辑后的)案例 JSON 入库。case_id 可空,后台生成 case_<hex8>。记录上传人 = 登录用户 uid。"""
     # 先读体并限流体积,再解析 —— 与姊妹端点 parse 的 200KB 上限保持一致。
     raw = await request.body()
     if len(raw) > MAX_PARSE_TEXT_BYTES:
@@ -347,7 +467,7 @@ async def create_case(request: Request, username: str = Depends(require_auth)):
         raise HTTPException(422, str(exc))
     _validate_case_field_sizes(case)
     case.case_id = case_id
-    CaseLoader().upsert_config(case, source="imported", uploaded_by=username)
+    CaseLoader().upsert_config(case, source="imported", uploaded_by=user["uid"])
     return {"case_id": case_id}
 
 
@@ -365,8 +485,8 @@ class CreateSessionReq(BaseModel):
 
 
 @app.post("/api/sessions")
-async def create_session(req: CreateSessionReq, username: str = Depends(require_auth)):
-    """创建训练会话(记录训练人员 = 登录用户名)"""
+async def create_session(req: CreateSessionReq, user: dict = Depends(require_auth)):
+    """创建训练会话(记录训练人员 = 登录用户 uid)"""
     # 锁内完成「容量检查 + 创建」,避免两个并发请求同时读到一个空位、双双创建。
     async with _session_create_lock:
         if len(session_manager.list_active()) >= settings.max_active_sessions:
@@ -383,29 +503,41 @@ async def create_session(req: CreateSessionReq, username: str = Depends(require_
             ws_url=settings.ali_ws_url,
         )
     # 创建 session row in DB
-    await asyncio.to_thread(create_session_row, session_id, req.case_id, username)
+    await asyncio.to_thread(create_session_row, session_id, req.case_id, user["uid"])
     return {"session_id": session_id}
 
 
-@app.get("/api/history", dependencies=[Depends(require_auth)])
-async def api_list_history(limit: int = 50):
-    """列出训练历史"""
+@app.get("/api/history")
+async def api_list_history(
+    limit: int = 50,
+    sort: str = "time_desc",
+    uid: str = "",
+    user: dict = Depends(require_auth),
+):
+    """列出训练历史。sort: time_desc|time_asc|score_desc。
+
+    调解员只看自己的历史;管理员可看全部,或按 uid 过滤。
+    """
     limit = max(1, min(limit, 200))
-    return await asyncio.to_thread(list_history, limit)
+    if user["role"] != "admin":
+        uid = user["uid"]  # 调解员强制只看自己
+    return await asyncio.to_thread(list_history, limit, sort, uid or None)
 
 
-@app.get("/api/history/{session_id}", dependencies=[Depends(require_auth)])
-async def api_get_history(session_id: str):
-    """获取单条历史详情"""
+@app.get("/api/history/{session_id}")
+async def api_get_history(session_id: str, user: dict = Depends(require_auth)):
+    """获取单条历史详情。调解员仅能看自己的(越权按 404 处理,不泄露存在性)。"""
     detail = await asyncio.to_thread(get_history, session_id)
     if not detail:
+        raise HTTPException(404, "not found")
+    if user["role"] != "admin" and detail.get("trainer") != user["uid"]:
         raise HTTPException(404, "not found")
     return detail
 
 
-@app.delete("/api/history", dependencies=[Depends(require_auth)])
+@app.delete("/api/history", dependencies=[Depends(require_admin)])
 async def api_clear_history():
-    """清空全部历史记录(已结束会话 + 其转写与评审),返回删除条数。"""
+    """清空全部历史记录(管理员维护,已结束会话 + 其转写与评审),返回删除条数。"""
     deleted = await asyncio.to_thread(clear_history)
     return {"deleted": deleted}
 
@@ -529,7 +661,10 @@ class ActiveSession:
 @app.websocket("/ws/{session_id}")
 async def ws_endpoint(ws: WebSocket, session_id: str):
     token = ws.cookies.get(COOKIE_NAME)
-    if not verify_session_token(settings.session_secret, token):
+    uid = verify_session_token(settings.session_secret, token)
+    user = get_user_by_uid(uid) if uid else None
+    # 未登录/账号不存在/已禁用 一律 4401 关闭;身份只认 cookie。
+    if not user or user.get("status") != "active":
         await ws.close(code=4401)
         return
     await ws.accept()
@@ -665,6 +800,21 @@ if FRONTEND_DIR.is_dir():
             return RedirectResponse(f"{root}/login.html", status_code=302)
         return FileResponse(FRONTEND_DIR / filename)
 
+    def _admin_page(request: Request, filename: str):
+        """管理员专用页面:未登录 302 登录页,非管理员 302 首页(服务端兜底)。
+
+        前端还有 requireAdmin() 守卫;这里是服务端兜底 —— 即便缓存了旧 JS 守卫没跑,
+        调解员也无法拿到管理中心/用户详情壳页(数据层 /api/users* 亦 403,双保险)。
+        """
+        uid = verify_session_token(settings.session_secret, request.cookies.get(COOKIE_NAME))
+        user = get_user_by_uid(uid) if uid else None
+        root = request.scope.get("root_path", "") or ""
+        if not user or user.get("status") != "active":
+            return RedirectResponse(f"{root}/login.html", status_code=302)
+        if user.get("role") != "admin":
+            return RedirectResponse(f"{root}/index.html", status_code=302)
+        return FileResponse(FRONTEND_DIR / filename)
+
     @app.get("/")
     async def index(request: Request):
         return _guarded_page(request, "index.html")
@@ -714,9 +864,9 @@ if FRONTEND_DIR.is_dir():
         return FileResponse(FRONTEND_DIR / "register.html")
 
     @app.get("/admin.html")
-    async def admin_page():
-        return FileResponse(FRONTEND_DIR / "admin.html")
+    async def admin_page(request: Request):
+        return _admin_page(request, "admin.html")
 
     @app.get("/user-detail.html")
-    async def user_detail_page():
-        return FileResponse(FRONTEND_DIR / "user-detail.html")
+    async def user_detail_page(request: Request):
+        return _admin_page(request, "user-detail.html")

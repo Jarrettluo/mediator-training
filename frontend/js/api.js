@@ -61,8 +61,10 @@ export async function createCase(payload) {
   return { ok: r.ok, status: r.status, detail: data.detail || "", data };
 }
 
-export async function listHistory(limit = 50) {
-  const r = await fetch(`${API_BASE}/api/history?limit=${limit}`);
+export async function listHistory(limit = 50, sort = "time_desc", uid = "") {
+  const params = new URLSearchParams({ limit: String(limit), sort });
+  if (uid) params.set("uid", uid);
+  const r = await fetch(`${API_BASE}/api/history?${params.toString()}`);
   if (!r.ok) throw new Error(`Failed to list history: ${r.status}`);
   return r.json();
 }
@@ -82,22 +84,72 @@ export async function clearHistory() {
   return r.json();
 }
 
-export async function login(username, password) {
+export async function login(phone, password) {
   const r = await fetch(`${API_BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ phone, password }),
   });
   const data = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, detail: data.detail || "" };
+  return { ok: r.ok, status: r.status, detail: data.detail || "", data };
+}
+
+export async function register(phone, password, nickname) {
+  const r = await fetch(`${API_BASE}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone, password, nickname: nickname || null }),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, detail: data.detail || "", data };
 }
 
 export async function logout() {
   await fetch(`${API_BASE}/api/auth/logout`, { method: "POST" }).catch(() => {});
 }
 
-export async function getAuthStatus() {
+// 当前登录用户信息；未登录返回 {authenticated: false}
+export async function getMe() {
   const r = await fetch(`${API_BASE}/api/auth/me`);
   if (!r.ok) return { authenticated: false };
   return r.json();
+}
+
+// ============ 管理员用户管理 ============
+
+export async function listUsers(opts = {}) {
+  const params = new URLSearchParams();
+  if (opts.search) params.set("search", opts.search);
+  if (opts.role) params.set("role", opts.role);
+  if (opts.status) params.set("status", opts.status);
+  const qs = params.toString();
+  const r = await fetch(`${API_BASE}/api/users${qs ? `?${qs}` : ""}`);
+  if (!r.ok) throw new Error(`Failed to list users: ${r.status}`);
+  return r.json();
+}
+
+export async function getUser(uid) {
+  const r = await fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`);
+  if (!r.ok) throw new Error(`Failed to get user: ${r.status}`);
+  return r.json();
+}
+
+export async function patchUser(uid, patch) {
+  const r = await fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, detail: data.detail || "", data };
+}
+
+export async function resetPassword(uid, password) {
+  const r = await fetch(`${API_BASE}/api/users/${encodeURIComponent(uid)}/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, detail: data.detail || "", data };
 }
