@@ -1,8 +1,8 @@
 // 用户渲染工具（纯函数，无内置数据）。
 // 管理中心(admin)与用户详情页(user-detail)共用；历史卡片渲染也集中在此，
 // 保证两处与 history.js 的卡片样式一致。数据来自 /api/users、/api/history。
-import { reviewBadge } from "./score.js";
-import { formatUtcTimestamp, toUtcDate } from "./time.js";
+import { reviewBadge } from "./score.js?v=v0.0.2-20260930";
+import { formatUtcTimestamp, toUtcDate } from "./time.js?v=v0.0.2-20260930";
 
 // ============ 工具 ============
 

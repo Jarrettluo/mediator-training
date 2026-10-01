@@ -67,7 +67,7 @@ function renderReviewCard(review) {
             <div class="review-dim">
               <div class="review-dim__row">
                 <span class="review-dim__row-name">${escapeHtml(dim.name)}</span>
-                <span class="review-dim__row-score">${dim.score}</span>
+                <span class="review-dim__row-score">${escapeHtml(dim.score)}</span>
               </div>
               <div class="review-dim__bar"><div class="review-dim__fill" style="width:${clampScore(dim.score)}%"></div></div>
               ${dim.comment ? `<div class="review-dim__comment">${escapeHtml(dim.comment)}</div>` : ""}

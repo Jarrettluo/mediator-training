@@ -1,15 +1,9 @@
 import { listHistory, clearHistory } from "../api.js?v=v0.0.2-20260930";
 import { ensureAuthed } from "../auth-guard.js?v=v0.0.2-20260930";
-import { reviewBadge } from "../score.js?v=v0.0.2-20260930";
 import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.2-20260930";
+import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.2-20260930";
 
 const $app = document.getElementById("app");
-
-function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[c]));
-}
 
 function renderShell() {
   return `
@@ -47,19 +41,6 @@ function summaryOneLine(s) {
   if (!s) return "";
   const t = String(s).trim();
   return t.length > 48 ? `${t.slice(0, 48)}…` : t;
-}
-
-function reviewRailHtml(item) {
-  const badge = reviewBadge(item.review_status, item.score);
-  const scoreHtml = badge.score != null
-    ? `<span class="history-item__rail-score">${badge.score}</span>`
-    : "";
-  return `
-    <div class="history-item__rail history-item__rail--${badge.tone}">
-      <i class="fa-solid ${badge.icon} history-item__rail-icon" aria-hidden="true"></i>
-      ${scoreHtml}
-      <span class="history-item__rail-label">${escapeHtml(badge.label)}</span>
-    </div>`;
 }
 
 function historyCardHtml(item) {

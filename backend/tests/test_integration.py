@@ -46,6 +46,8 @@ def mock_session_manager(sample_case_config, mock_settings, tmp_path, monkeypatc
     mock_session.case_config = sample_case_config
     mock_session.npc_sessions = {"consumer": MagicMock(npc_id="consumer"),
                                   "operator": MagicMock(npc_id="operator")}
+    mock_session.owner_uid = "admin"
+    mock_session.ever_connected = False
     # get() 返回 None 表示 session 不存在(未知 session_id 场景)
     def get_side_effect(sid):
         if sid == "sess_integration_001":
@@ -111,3 +113,21 @@ def test_websocket_rejects_unknown_session(auth_token):
         msg = ws.receive_json()
         assert msg["type"] == "error"
         assert "not found" in msg["message"].lower()
+
+
+def test_websocket_rejects_non_owner():
+    """非创建者连接会话(越权) → 4403 关闭,在 accept 之前拒绝。"""
+    from starlette.testclient import WebSocketDisconnect
+    from backend.auth import create_session_token, COOKIE_NAME
+    from backend.config import settings
+    from backend.db import create_user
+
+    attacker_uid = create_user("13900000000", "irrelevant", "篡改者")
+    token = create_session_token(settings.session_secret, attacker_uid)
+    client = TestClient(app)
+    client.cookies.set(COOKIE_NAME, token)
+
+    with pytest.raises(WebSocketDisconnect) as exc_info:
+        with client.websocket_connect("/ws/sess_integration_001"):
+            pass
+    assert exc_info.value.code == 4403

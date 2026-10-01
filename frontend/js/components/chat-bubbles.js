@@ -177,10 +177,4 @@ export class ChatBubbles {
     if (!arr || arr.length === 0) return null;
     return arr[arr.length - 1];
   }
-
-  reset() {
-    this._store = { consumer: [], operator: [] };
-    this._pending = { consumer: null, operator: null };
-    this.setRole(this._role);
-  }
 }

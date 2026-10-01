@@ -42,6 +42,7 @@ let resumeTimer = null;    // 播放排空后延迟 500ms 恢复，避开余音
 let asrText = "";          // 调解员回显区当前累积的文本
 let initialized = false;   // 首次 session_started 才建 UI/播蒙层，重连跳过
 let npcErrorTimer = null;  // npc_error 后延迟 end_session 的定时器引用,teardown 时清理
+let disconnectTimer = null;  // ws 'error' 断线后延迟离开的定时器引用,teardown 时清理
 let leaving = false;       // 已决定离开本页,防多次跳转
 let tornDown = false;      // teardown 幂等
 
@@ -68,6 +69,7 @@ function teardown() {
   if (tornDown) return;
   tornDown = true;
   if (npcErrorTimer) { clearTimeout(npcErrorTimer); npcErrorTimer = null; }
+  if (disconnectTimer) { clearTimeout(disconnectTimer); disconnectTimer = null; }
   if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
   try { capture.stop(); } catch (e) { console.error("[teardown] capture.stop:", e); }
   try { player.close(); } catch (e) { console.error("[teardown] player.close:", e); }
@@ -281,7 +283,11 @@ function bindWSHandlers() {
     showToast("连接已中断，正在返回首页");
     capture.setPaused(true);
     player.setMuted(true);
-    setTimeout(leaveToHome, 1200);
+    if (disconnectTimer) clearTimeout(disconnectTimer);
+    disconnectTimer = setTimeout(() => {
+      disconnectTimer = null;
+      leaveToHome();
+    }, 1200);
   });
 
   ws.on("npc_error", (msg) => {

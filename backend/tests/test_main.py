@@ -42,6 +42,8 @@ def mock_session_manager(sample_case_config, mock_settings, tmp_path, monkeypatc
         session_id="sess_test_001",
         case_config=sample_case_config,
         npc_sessions={},
+        owner_uid="admin",
+        ever_connected=False,
     ))
     mock_sm.end = AsyncMock()
     sm_module.session_manager = mock_sm
@@ -286,6 +288,8 @@ def test_dead_npc_activate_sends_npc_error_not_finalize(sample_case_config, auth
         session_id="sess_dead_001",
         case_config=sample_case_config,
         npc_sessions={"consumer": MagicMock(), "operator": MagicMock()},
+        owner_uid="admin",
+        ever_connected=False,
     )
     mock_sm = MagicMock()
     mock_sm.get = MagicMock(return_value=session)

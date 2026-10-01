@@ -1,7 +1,6 @@
 """共享对话日志 - 内存 + SQLite 双写"""
 import asyncio
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 from backend.db import append_transcript, end_session
@@ -12,7 +11,6 @@ class TranscriptEntry:
     round: int
     role: str  # "mediator" / "consumer" / "operator"
     text: str
-    timestamp: float = field(default_factory=time.time)
     npc_id: Optional[str] = None  # 来源 NPC, 用于 get_summary_for_npc 排除
 
 

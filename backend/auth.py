@@ -150,10 +150,16 @@ class _RateLimiter:
 
 
 _login_limiter = _RateLimiter()
+# 注册限流:更宽松(10 次/分钟),挡的是恶意批量建号(每次注册都要跑 PBKDF2,有 CPU 成本)。
+_register_limiter = _RateLimiter(max_attempts=10, window_seconds=60)
 
 
 def is_login_allowed(ip: str) -> bool:
     return _login_limiter.allow(ip)
+
+
+def is_register_allowed(ip: str) -> bool:
+    return _register_limiter.allow(ip)
 
 
 # ---------- 生产机密校验 ----------

@@ -23,7 +23,6 @@ def make_entry(round_num, role, text, npc_id=None):
         round=round_num,
         role=role,
         text=text,
-        timestamp=0.0,
         npc_id=npc_id,
     )
 

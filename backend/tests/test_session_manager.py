@@ -36,7 +36,7 @@ async def test_create_session_returns_session_id(sample_case_config, mock_settin
     with patch("backend.session_manager.NpcSession") as MockNpc:
         MockNpc.return_value.start = AsyncMock()
         sm = SessionManager()
-        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test", owner_uid="admin")
         assert isinstance(session_id, str)
         assert len(session_id) > 0
 
@@ -47,7 +47,7 @@ async def test_create_session_creates_two_npc_sessions(sample_case_config, mock_
     with patch("backend.session_manager.NpcSession") as MockNpc:
         MockNpc.return_value.start = AsyncMock()
         sm = SessionManager()
-        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test", owner_uid="admin")
         # 应被调用 2 次
         assert MockNpc.call_count == 2
 
@@ -58,7 +58,7 @@ async def test_get_returns_session(sample_case_config, mock_settings):
     with patch("backend.session_manager.NpcSession") as MockNpc:
         MockNpc.return_value.start = AsyncMock()
         sm = SessionManager()
-        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test", owner_uid="admin")
         session = sm.get(session_id)
         assert session is not None
         assert session.session_id == session_id
@@ -81,7 +81,7 @@ async def test_end_closes_npc_sessions(sample_case_config, mock_settings):
         MockNpc.return_value = npc_instance
 
         sm = SessionManager()
-        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+        session_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test", owner_uid="admin")
         await sm.end(session_id)
 
         # 2 个 NPC 都应被 close
@@ -103,7 +103,7 @@ async def test_create_rolls_back_partial_connections_on_failure(sample_case_conf
 
         sm = SessionManager()
         with pytest.raises(RuntimeError):
-            await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+            await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test", owner_uid="admin")
 
         good.close.assert_awaited_once()  # 已启动的第 1 个 NPC 被回滚关闭
         assert sm.list_active() == []     # 不登记半成品会话
@@ -116,8 +116,8 @@ async def test_reap_idle_ends_only_stale_sessions(sample_case_config, mock_setti
         MockNpc.return_value.start = AsyncMock()
         MockNpc.return_value.close = AsyncMock()
         sm = SessionManager()
-        stale_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
-        fresh_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test")
+        stale_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test", owner_uid="admin")
+        fresh_id = await sm.create(sample_case_config, api_key="sk-test", ws_url="wss://test", owner_uid="admin")
 
         sm.get(stale_id).last_activity = 0.0  # 很久以前 → 必被判 idle
         # fresh 保持 create 时写入的当前时间戳

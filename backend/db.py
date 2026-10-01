@@ -3,7 +3,6 @@ import json
 import os
 import secrets
 import sqlite3
-from contextlib import contextmanager
 from typing import Optional
 
 from backend.config import settings

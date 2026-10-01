@@ -115,6 +115,11 @@
   background: var(--color-consumer-soft);
 }
 
+.case-card__difficulty--intermediate {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
 .case-card__difficulty--advanced {
   color: var(--color-mic);
   background: var(--color-mic-soft);

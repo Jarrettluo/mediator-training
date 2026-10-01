@@ -1,9 +1,8 @@
 """会话生命周期管理"""
-import asyncio
 import logging
 import uuid
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 from backend.case_loader import CaseConfig
@@ -22,10 +21,7 @@ class Session:
     session_id: str
     case_config: CaseConfig
     npc_sessions: dict[str, NpcSession]
-    started_at: float
-    api_key: str
-    ws_url: str
-    ended_at: Optional[float] = None
+    owner_uid: str
     # 最近一次收到 WS 活动的时间(音频/切换/结束等)。回收器据此判定 idle。
     last_activity: float = 0.0
     # 是否曾建立过 WS 连接:回收时用它决定要不要补写 DB 结束标记(与否都避免孤儿漏历史)。
@@ -43,6 +39,7 @@ class SessionManager:
         case_config: CaseConfig,
         api_key: str,
         ws_url: str,
+        owner_uid: str,
     ) -> str:
         """创建训练会话, 为每个 NPC 启动一个 NpcSession。
 
@@ -84,9 +81,7 @@ class SessionManager:
             session_id=session_id,
             case_config=case_config,
             npc_sessions=npc_sessions,
-            started_at=now,
-            api_key=api_key,
-            ws_url=ws_url,
+            owner_uid=owner_uid,
             last_activity=now,
         )
         logger.info(f"Session {session_id} created for case {case_config.case_id}")
@@ -101,7 +96,6 @@ class SessionManager:
         session = self._sessions.pop(session_id, None)
         if not session:
             return
-        session.ended_at = time.time()
         for npc in session.npc_sessions.values():
             await npc.close()
         logger.info(f"Session {session_id} ended")

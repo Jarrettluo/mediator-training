@@ -3,7 +3,6 @@ import asyncio
 import base64
 import json
 import logging
-import os
 import re
 import secrets
 import time
@@ -51,6 +50,7 @@ from backend.auth import (
     create_session_token,
     verify_session_token,
     is_login_allowed,
+    is_register_allowed,
     require_auth,
     require_admin,
     validate_prod_secrets,
@@ -228,8 +228,8 @@ async def login(req: LoginRequest, request: Request):
     ip = request.client.host if request.client else "unknown"
     if not is_login_allowed(ip):
         raise HTTPException(429, "尝试过于频繁，请稍后再试")
-    user = get_user_by_phone(req.phone)
-    if not user or not verify_password(req.password, user["password_hash"]):
+    user = await asyncio.to_thread(get_user_by_phone, req.phone)
+    if not user or not await asyncio.to_thread(verify_password, req.password, user["password_hash"]):
         raise HTTPException(401, "手机号或密码错误")
     if user.get("status") != "active":
         raise HTTPException(403, "账号已被禁用")
@@ -238,16 +238,21 @@ async def login(req: LoginRequest, request: Request):
 
 
 @app.post("/api/auth/register")
-async def register(req: RegisterRequest):
+async def register(req: RegisterRequest, request: Request):
+    ip = request.client.host if request.client else "unknown"
+    if not is_register_allowed(ip):
+        raise HTTPException(429, "尝试过于频繁，请稍后再试")
     phone = req.phone.strip()
     if not re.fullmatch(r"1\d{10}", phone):
         raise HTTPException(422, "手机号须为 11 位且以 1 开头")
     if len(req.password) < 6:
         raise HTTPException(422, "密码至少 6 位")
     nickname = (req.nickname or "").strip() or None
-    if get_user_by_phone(phone):
+    if await asyncio.to_thread(get_user_by_phone, phone):
         raise HTTPException(409, "该手机号已注册")
-    uid = await asyncio.to_thread(create_user, phone, hash_password(req.password), nickname)
+    # PBKDF2 是 CPU 密集操作,必须丢进线程池,不能在事件循环里同步算。
+    password_hash = await asyncio.to_thread(hash_password, req.password)
+    uid = await asyncio.to_thread(create_user, phone, password_hash, nickname)
     return _auth_response({"uid": uid, "nickname": nickname, "role": "mediator"})
 
 
@@ -344,6 +349,7 @@ async def health():
 @app.get("/api/cases", dependencies=[Depends(require_auth)])
 async def list_cases():
     """列出所有可用剧本(含元信息:来源 / 上传人 / 更新时间)。"""
+    rows = await asyncio.to_thread(list_cases_from_db)
     return [
         {
             "case_id": r["case_id"],
@@ -359,14 +365,14 @@ async def list_cases():
             "updated_at": r.get("updated_at"),
             "npc_names": [n["name"] for n in r["npcs"]],
         }
-        for r in list_cases_from_db()
+        for r in rows
     ]
 
 
 @app.get("/api/cases/{case_id}", dependencies=[Depends(require_auth)])
 async def get_case(case_id: str):
     """获取案例详情(含 NPC 及元信息)"""
-    r = get_case_from_db(case_id)
+    r = await asyncio.to_thread(get_case_from_db, case_id)
     if not r:
         raise HTTPException(404, "剧本不存在")
     return {
@@ -406,7 +412,7 @@ class ParseCaseReq(BaseModel):
     text: str
 
 
-@app.post("/api/cases/parse", dependencies=[Depends(require_auth)])
+@app.post("/api/cases/parse", dependencies=[Depends(require_admin)])
 async def parse_case_endpoint(req: ParseCaseReq, request: Request):
     """用 LLM 把自由格式剧本文本解析成结构化案例(不落库,供预览/编辑)。"""
     ip = request.client.host if request.client else "unknown"
@@ -436,7 +442,7 @@ def _validate_case_field_sizes(case: CaseConfig) -> None:
 
 
 @app.post("/api/cases")
-async def create_case(request: Request, user: dict = Depends(require_auth)):
+async def create_case(request: Request, user: dict = Depends(require_admin)):
     """把(编辑后的)案例 JSON 入库。case_id 可空,后台生成 case_<hex8>。记录上传人 = 登录用户 uid。"""
     # 先读体并限流体积,再解析 —— 与姊妹端点 parse 的 200KB 上限保持一致。
     raw = await request.body()
@@ -453,12 +459,12 @@ async def create_case(request: Request, user: dict = Depends(require_auth)):
     if case_id:
         if not re.fullmatch(r"[A-Za-z0-9_\-]{1,64}", case_id):
             raise HTTPException(422, "case_id 只能含字母/数字/下划线/连字符(≤64 位)")
-        if get_case_from_db(case_id):
+        if await asyncio.to_thread(get_case_from_db, case_id):
             raise HTTPException(409, f"case_id 已存在：{case_id}")
     else:
         while True:
             case_id = f"case_{secrets.token_hex(4)}"
-            if not get_case_from_db(case_id):
+            if not await asyncio.to_thread(get_case_from_db, case_id):
                 break
 
     try:
@@ -467,16 +473,18 @@ async def create_case(request: Request, user: dict = Depends(require_auth)):
         raise HTTPException(422, str(exc))
     _validate_case_field_sizes(case)
     case.case_id = case_id
-    CaseLoader().upsert_config(case, source="imported", uploaded_by=user["uid"])
+    await asyncio.to_thread(
+        CaseLoader().upsert_config, case, "imported", user["uid"]
+    )
     return {"case_id": case_id}
 
 
-@app.delete("/api/cases/{case_id}", dependencies=[Depends(require_auth)])
+@app.delete("/api/cases/{case_id}", dependencies=[Depends(require_admin)])
 async def delete_case(case_id: str):
     """删除案例。内置剧本(source=seed)会在下次启动时重新导入。"""
-    if not get_case_from_db(case_id):
+    if not await asyncio.to_thread(get_case_from_db, case_id):
         raise HTTPException(404, "剧本不存在")
-    delete_case_from_db(case_id)
+    await asyncio.to_thread(delete_case_from_db, case_id)
     return {"deleted": case_id}
 
 
@@ -494,13 +502,14 @@ async def create_session(req: CreateSessionReq, user: dict = Depends(require_aut
         loader = CaseLoader()
         try:
             case = loader.load(req.case_id)
-        except Exception as e:
+        except CaseLoadError as e:
             logger.warning(f"case load failed for {req.case_id}: {e}")
             raise HTTPException(404, "剧本不存在")
         session_id = await session_manager.create(
             case_config=case,
             api_key=settings.dashscope_api_key,
             ws_url=settings.ali_ws_url,
+            owner_uid=user["uid"],
         )
     # 创建 session row in DB
     await asyncio.to_thread(create_session_row, session_id, req.case_id, user["uid"])
@@ -555,9 +564,6 @@ class ActiveSession:
         self._frontend_active_npc: Optional[str] = None
         # 每个 NPC 的 audio_chunk 计数(用于日志定位是哪一轮响应的第几块)
         self._npc_chunk_count: dict[str, int] = {npc_id: 0 for npc_id in session.npc_sessions}
-        self.npc_responses_done: dict[str, asyncio.Event] = {
-            npc_id: asyncio.Event() for npc_id in session.npc_sessions
-        }
         # 已告知前端「该 NPC 上游断线」的去重标记(npc_error 只发一次)
         self._npc_disconnects: set[str] = set()
         # 把 NpcSession 的回调接过来
@@ -640,7 +646,6 @@ class ActiveSession:
             })
 
     async def _on_npc_response_done(self, npc_id: str):
-        self.npc_responses_done[npc_id].set()
         # 下发给前端：半双工门控需要知道 NPC 这一轮说完了（音频可能还在播）。
         if hasattr(self, "_ws_send"):
             await self._ws_send({"type": "npc_response_done", "npc": npc_id})
@@ -667,12 +672,21 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
     if not user or user.get("status") != "active":
         await ws.close(code=4401)
         return
-    await ws.accept()
     session = session_manager.get(session_id)
     if not session:
+        await ws.accept()
         await ws.send_json({"type": "error", "message": "session not found"})
         await ws.close()
         return
+    # 会话归属校验:非创建者一律 4403 关闭(身份只认 cookie,不认 URL 参数)。
+    if session.owner_uid != user["uid"]:
+        await ws.close(code=4403)
+        return
+    # 会话只允许建立一次 WS 连接:重复连接 4409,防止并发客户端抢占同一个会话。
+    if session.ever_connected:
+        await ws.close(code=4409)
+        return
+    await ws.accept()
     session.ever_connected = True
 
     # 构建会话上下文。断线即快速失败销毁会话(无重连/回填路径),
@@ -766,9 +780,6 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 review.schedule_review(session_id)
                 asyncio.create_task(_safe_end(session_id, session_manager))
                 break
-
-            elif msg_type == "ping":
-                await ws.send_json({"type": "pong"})
 
     except WebSocketDisconnect:
         logger.info(f"WebSocket disconnected for {session_id}, finalizing session")

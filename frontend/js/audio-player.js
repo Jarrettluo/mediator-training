@@ -23,13 +23,6 @@ export class AudioPlayer {
     return this._activeSources.length > 0;
   }
 
-  /** 距离最后一次播放结束过去了多少毫秒（无播放时返回极大值）。*/
-  get msSincePlaybackEnd() {
-    if (this.isPlaying) return 0;
-    if (this._lastPlaybackEndAt === 0) return Number.MAX_SAFE_INTEGER;
-    return performance.now() - this._lastPlaybackEndAt;
-  }
-
   /** 确保 AudioContext 存在且处于 running。
    *
    * iOS Safari 上若不在用户手势同步段里创建，context 会停在 suspended

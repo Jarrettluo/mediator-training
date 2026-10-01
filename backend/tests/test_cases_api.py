@@ -39,7 +39,7 @@ def _valid_case_payload() -> dict:
 
 # ---------- /api/cases/parse ----------
 
-def test_parse_case_ok(authed_client):
+def test_parse_case_ok(authed_client, isolated_db):
     result = {"title": "解析结果", "npcs": []}
     with patch.object(main_module.llm, "parse_case", new=AsyncMock(return_value=result)):
         r = authed_client.post("/api/cases/parse", json={"text": "案情"})
@@ -47,19 +47,19 @@ def test_parse_case_ok(authed_client):
     assert r.json()["title"] == "解析结果"
 
 
-def test_parse_case_empty_422(authed_client):
+def test_parse_case_empty_422(authed_client, isolated_db):
     r = authed_client.post("/api/cases/parse", json={"text": "   "})
     assert r.status_code == 422
 
 
-def test_parse_case_not_configured_503(authed_client):
+def test_parse_case_not_configured_503(authed_client, isolated_db):
     exc = main_module.llm.LLMNotConfiguredError("未配置")
     with patch.object(main_module.llm, "parse_case", new=AsyncMock(side_effect=exc)):
         r = authed_client.post("/api/cases/parse", json={"text": "x"})
     assert r.status_code == 503
 
 
-def test_parse_case_llm_error_422(authed_client):
+def test_parse_case_llm_error_422(authed_client, isolated_db):
     exc = main_module.llm.LLMParseError("解析失败")
     with patch.object(main_module.llm, "parse_case", new=AsyncMock(side_effect=exc)):
         r = authed_client.post("/api/cases/parse", json={"text": "x"})

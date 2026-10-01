@@ -127,7 +127,14 @@ class AliyunClient:
                 "turn_detection": td_obj,
             },
         }
-        await self.ws.send(json.dumps(session_config))
+        try:
+            await self.ws.send(json.dumps(session_config))
+        except Exception:
+            # 发送 session.update 失败(上游握手后立即断开等):关闭半开的 WS,避免连接泄漏。
+            self._running = False
+            await self.ws.close()
+            self.ws = None
+            raise
 
         # 启动接收循环
         self._recv_task = asyncio.create_task(self._recv_loop())

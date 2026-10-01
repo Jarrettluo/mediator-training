@@ -23,6 +23,7 @@ function renderShell(user) {
       </div>
     </div>
     <main class="settings">
+      ${user.role === "admin" ? `
       <section class="settings__group">
         <h3>案例库 · 导入剧本</h3>
         <div class="import-box">
@@ -43,6 +44,7 @@ function renderShell(user) {
         <h3>案例库 · 剧本列表</h3>
         <div class="case-list" id="case-list">加载中…</div>
       </section>
+      ` : ""}
       <section class="settings__group">
         <h3>服务状态</h3>
         <div class="settings__item">
@@ -416,14 +418,17 @@ async function init() {
   if (!user) return;
   $app.innerHTML = renderShell(user);
   await checkHealth();
-  renderCaseList();
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("logout-btn").addEventListener("click", async () => {
     await logout();
     window.location.href = "./login.html";
   });
-  document.getElementById("import-parse").addEventListener("click", doParse);
-  document.getElementById("import-file").addEventListener("change", onFileChosen);
+  // 案例库导入/删除仅管理员可用（后端同样 403，这里隐藏 UI 避免调解员看到不可用入口）
+  if (user.role === "admin") {
+    renderCaseList();
+    document.getElementById("import-parse").addEventListener("click", doParse);
+    document.getElementById("import-file").addEventListener("change", onFileChosen);
+  }
 }
 
 init();

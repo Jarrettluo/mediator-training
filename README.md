@@ -3,11 +3,11 @@
 基于阿里云 Qwen-Audio Realtime 的消费纠纷调解技能训练应用：与 2 个 AI NPC（消费者 / 经营者）
 实时语音角色扮演，训练结束后由 LLM 自动给出四维度评分与改进建议。
 
-版本：**v0.0.1-20260930**
+版本：**v0.0.2-20260930**
 
 ## 功能
 
-- **登录鉴权** —— 单管理员账号，PBKDF2 密码散列 + 签名 Cookie 会话
+- **多用户鉴权** —— 手机号注册 / 登录、角色（管理员·调解员），PBKDF2 密码散列 + 签名 Cookie 会话
 - **移动端 PWA** —— 可「添加到主屏幕」，离线首屏缓存
 - **分标签对话** —— 点标签切换「正在对谁说话」，气泡按对话对象分栏，未读角标 + 标签预览
 - **实时语音** —— 2 个 AI NPC（消费者 / 经营者），阿里云 Qwen-Audio Realtime
@@ -15,6 +15,7 @@
 - **案例库** —— 内置剧本 + 粘贴剧情由 LLM 解析成结构化案例入库
 - **AI 训练评分** —— 四维度打分 + 评审意见 + 调整建议，历史列表全高评分条
 - **训练记录** —— 自动保存、可回看对话文字、一键清空历史
+- **管理中心** —— 管理员从设置页进入：用户管理（改角色 / 禁用 / 重置密码）、查看任意用户训练记录
 
 ## 技术栈
 
@@ -22,7 +23,7 @@
 - 实时语音：阿里云 Qwen-Audio Realtime
 - AI 解析与评分：LLM（Anthropic 兼容 `/v1/messages`）
 - 前端：纯 HTML/CSS/JS（ES module，无构建步骤）/ PWA
-- 测试：后端 pytest 132 个 / 前端 node 原生 runner 73 个
+- 测试：后端 pytest 173 个 / 前端 node 原生 runner 76 个
 
 ## 项目结构
 
@@ -56,8 +57,9 @@ cp .env.example .env            # 然后编辑 .env
 | `DASHSCOPE_API_KEY` | 阿里云 DashScope Key（实时语音，必填） |
 | `ALI_WS_URL` | Qwen-Audio Realtime 的 WebSocket 地址 |
 | `SESSION_SECRET` | 会话 Cookie 的 HMAC 签名密钥（必填，随机长串） |
-| `ADMIN_USERNAME` | 管理员用户名（默认 `admin`） |
-| `ADMIN_PASSWORD_HASH` | 登录密码的 PBKDF2 散列 |
+| `ADMIN_USERNAME` | 种子管理员用户名（默认 `admin`，启动时写库，兼作管理员登录手机号） |
+| `ADMIN_PASSWORD_HASH` | 种子管理员密码的 PBKDF2 散列 |
+| `SECURE_COOKIES` | HTTPS 部署时置 `true`，让 Cookie 带 `Secure` 标记（本地 HTTP 开发用 `false`） |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | AI 评分 / 剧本解析用（可选，任一为空即禁用） |
 
 生成管理员密码散列：
@@ -83,6 +85,22 @@ PYTHONPATH="C:/Project/python/消费者调解" ../.venv/Scripts/python.exe \
 
 前端由同一 uvicorn 进程提供，访问 `http://localhost:8000/`（未登录自动跳转登录页）：
 首页选案例 → 进入训练主屏；历史 `history.html`；设置 `settings.html`。
+
+## 多用户与权限
+
+系统是**多用户**的：自助注册的账号角色为**调解员**，另有种子**管理员**账号。
+
+- **注册 / 登录**：`register.html` 用手机号 + 密码（≥6 位）注册，昵称选填（不填显示脱敏手机号）；
+  手机号匹配 `^1\d{10}$`，重复注册返回 409。登录走 `login.html`。
+- **种子管理员**：`.env` 的 `ADMIN_USERNAME`（默认 `admin`）在启动时写入 `users` 表，
+  密码即 `ADMIN_PASSWORD_HASH`；管理员用 `admin` 作为手机号登录（不占用 11 位手机号空间）。
+- **角色**：`admin` / `mediator`。三重守卫 —— 前端 `requireAdmin()`（页面跳走）、
+  服务端 `_admin_page`（非 admin 直开 `admin.html` / `user-detail.html` 时 302 回首页）、
+  接口 `require_admin`（非 admin 调 `/api/users*` 返回 403）。
+- **管理中心**：从**设置页**进入（仅管理员可见入口）。可搜索 / 筛选用户、查看用户详情、
+  **修改角色 / 禁用账号**、**重置密码**，并可点进任意用户的训练记录回看转写。
+- **历史归属**：调解员只能看到自己的训练记录；管理员可见全部，并可按用户筛选。
+- **身份铁律**：身份只认会话 Cookie 里的 `uid`，绝不信任 `?uid=` URL 参数（那只是页面寻址）。
 
 ## 移动端 PWA 安装
 
@@ -153,6 +171,6 @@ A: 这是 `websockets` 库在 asyncio 旧版的兼容问题。建议升级到 Py
 
 ## 范围外（暂未实现）
 
-- 多用户 / 注册（当前单管理员账号）
 - 视频输入
 - 多语言
+- 会话超时自动回收 / 阿里云断线重连（会话闲置约 180s 后上游会断开，建会话后请勿搁置过久）

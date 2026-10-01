@@ -18,6 +18,7 @@ def user_db(monkeypatch, tmp_path):
     monkeypatch.setattr(config_module.settings, "session_secret", "test-secret-key")
     db_module.init_db()  # 建表 + 播种 admin
     auth_module._login_limiter._hits.clear()  # 登录限流是进程级单例,跨测试累计,这里清空
+    auth_module._register_limiter._hits.clear()  # 注册限流同样清空
     yield
     db_module.reset_db()
 
