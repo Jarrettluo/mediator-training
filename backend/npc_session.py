@@ -22,6 +22,8 @@ class NpcSession:
         session_id: str,
         api_key: str,
         ws_url: str,
+        vad_silence_duration_ms: Optional[int] = None,
+        vad_threshold: Optional[float] = None,
     ):
         self.npc_id = npc_id
         self.persona = persona
@@ -32,6 +34,8 @@ class NpcSession:
             voice=persona.voice,
             system_prompt=persona.system_prompt,
             turn_detection=persona.turn_detection,
+            vad_silence_duration_ms=vad_silence_duration_ms,
+            vad_threshold=vad_threshold,
         )
         self.is_active: bool = False
         self._started: bool = False

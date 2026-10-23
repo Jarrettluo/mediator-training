@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     # 并发训练会话上限(每次会话 eager 建 2 条上游 WS,封顶防资源耗尽)
     max_active_sessions: int = 10
 
+    # 语音断句(VAD)调优 — 2026-10-23:弱麦/带停顿语速(典型安卓机)场景,
+    # 断句静音从 800ms 放宽到 1200ms,减少「话说一半、停顿被切成两段」。
+    # 官方取值范围 [200, 6000],对话推荐 400-800;弱麦/慢语速可再放宽。
+    vad_silence_duration_ms: int = 1200
+    # VAD 灵敏度 [-1.0, 1.0],越低越灵敏(弱麦更易触发,背景噪声同样更易触发)。默认 0.5。
+    vad_threshold: float = 0.5
+
     # LLM 文本解析(Anthropic 兼容 /v1/messages,供「上传剧本 → AI 解析」使用)
     # 三个字段任一为空 → 解析功能禁用(接口返回 503),不影响其余功能。
     llm_base_url: str = ""         # 例 https://xxx.cn-beijing.maas.aliyuncs.com/apps/anthropic

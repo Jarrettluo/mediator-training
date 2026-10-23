@@ -40,6 +40,8 @@ class SessionManager:
         api_key: str,
         ws_url: str,
         owner_uid: str,
+        vad_silence_duration_ms: Optional[int] = None,
+        vad_threshold: Optional[float] = None,
     ) -> str:
         """创建训练会话, 为每个 NPC 启动一个 NpcSession。
 
@@ -57,6 +59,8 @@ class SessionManager:
                     session_id=session_id,
                     api_key=api_key,
                     ws_url=ws_url,
+                    vad_silence_duration_ms=vad_silence_duration_ms,
+                    vad_threshold=vad_threshold,
                 )
                 # 注意:start 回调由 main.py 在收到 WebSocket 消息时设置
                 # 这里先用占位回调, 真正的回调在 ws handler 中替换

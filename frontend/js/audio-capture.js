@@ -140,7 +140,10 @@ export class AudioCapture {
         channelCount: 1,
         echoCancellation: true,
         noiseSuppression: true,
-        autoGainControl: false,
+        // 2026-10-23 弱麦调优:开自动增益(此前 false)。安卓微信内置浏览器的麦克风电平
+        // 普遍偏低,不开 AGC 时上游 VAD 只能把断续的碎片当一句话,导致大量半句截断;
+        // iOS 的音频栈默认增益已足够,开着无副作用。
+        autoGainControl: true,
       },
     });
 
@@ -198,6 +201,23 @@ export class AudioCapture {
 
   get isPaused() {
     return this._paused;
+  }
+
+  /** 采集实况（诊断上报用）：采样率 + 浏览器实际生效的音频处理参数。 */
+  micInfo() {
+    const track = this._stream ? this._stream.getAudioTracks()[0] : null;
+    let s = null;
+    try {
+      s = track ? track.getSettings() : null;
+    } catch (_) {
+      s = null; // 个别浏览器未实现 getSettings
+    }
+    return {
+      sampleRate: this.sampleRate,
+      echoCancellation: s ? s.echoCancellation : null,
+      noiseSuppression: s ? s.noiseSuppression : null,
+      autoGainControl: s ? s.autoGainControl : null,
+    };
   }
 
   _emitState(state) {

@@ -1,12 +1,12 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.3-20261001";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.3-20261001";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.3-20261001";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.3-20261001";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.3-20261001";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.3-20261001";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.3-20261001";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.3-20261001";
+import { TrainingWS } from "../ws.js?v=v0.0.4-20261023";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.4-20261023";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.4-20261023";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.4-20261023";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.4-20261023";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.4-20261023";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.4-20261023";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.4-20261023";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -45,6 +45,7 @@ let npcErrorTimer = null;  // npc_error 后延迟 end_session 的定时器引用
 let disconnectTimer = null;  // ws 'error' 断线后延迟离开的定时器引用,teardown 时清理
 let leaving = false;       // 已决定离开本页,防多次跳转
 let tornDown = false;      // teardown 幂等
+let micStats = { count: 0, sum: 0, max: 0, lastSent: 0 };  // 麦克风 rms 统计（诊断上报）
 
 const RESUME_DELAY_MS = 500;
 
@@ -155,7 +156,9 @@ function initComponents() {
     ws.send({ type: "audio_chunk", data: pcmBytesToBase64(pcm16) });
   };
   capture.onDiag = (info) => {
-    if (info.type === "diag" && info.frames % 1000 < 100) {
+    if (info.type !== "diag") return;
+    onMicRms(info.rms);
+    if (info.frames % 1000 < 100) {
       debugLog(`worklet frames=${info.frames} rms=${(info.rms ?? 0).toFixed(5)}`);
     }
   };
@@ -391,6 +394,7 @@ function showStartOverlay() {
       // 所以这里必须在 await 之前就进入它 —— 不能先 await 别的东西。
       await capture.start();
       debugLog(`capture started @${capture.sampleRate}Hz`);
+      sendClientInfo();
       overlay.remove();
       updateGate();
     } catch (err) {
@@ -422,6 +426,57 @@ function pcmBytesToBase64(uint8Array) {
     binary += String.fromCharCode(uint8Array[i]);
   }
   return btoa(binary);
+}
+
+// ============ 诊断上报（安卓弱麦排查, 2026-10-23） ============
+
+/**
+ * 启动采集后上报一次设备与麦克风实况，供后台排查「哪款手机/什么浏览器出问题」。
+ * 后端以 CLIENT_INFO 前缀落日志（grep 即可定位）。
+ */
+function sendClientInfo() {
+  let mic = null;
+  try {
+    mic = capture.micInfo ? capture.micInfo() : null;
+  } catch (e) {
+    debugLog(`micInfo failed: ${e.message}`);
+  }
+  ws.send({
+    type: "client_info",
+    platform: detectPlatform(navigator.userAgent || ""),
+    wechat: /MicroMessenger/i.test(navigator.userAgent || ""),
+    ua: (navigator.userAgent || "").slice(0, 300),
+    screen: `${window.screen.width}x${window.screen.height}`,
+    dpr: window.devicePixelRatio || 1,
+    sampleRate: capture.sampleRate,
+    mic,
+  });
+}
+
+function detectPlatform(ua) {
+  if (/Android/i.test(ua)) return "Android";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "iOS";
+  if (/Macintosh/i.test(ua)) return "macOS";
+  if (/Windows/i.test(ua)) return "Windows";
+  return "unknown";
+}
+
+/** 调解员麦克风电平统计：攒够 60s 上报一次（弱麦/异常静音排查）。 */
+function onMicRms(rms) {
+  const v = Number.isFinite(rms) ? rms : 0;
+  if (!micStats.lastSent) micStats.lastSent = Date.now();
+  micStats.count += 1;
+  micStats.sum += v;
+  if (v > micStats.max) micStats.max = v;
+  if (Date.now() - micStats.lastSent >= 60000 && micStats.count > 0) {
+    ws.send({
+      type: "mic_stats",
+      avg: Number((micStats.sum / micStats.count).toFixed(5)),
+      max: Number(micStats.max.toFixed(5)),
+      samples: micStats.count,
+    });
+    micStats = { count: 0, sum: 0, max: 0, lastSent: Date.now() };
+  }
 }
 
 function bindExitButton() {

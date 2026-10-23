@@ -186,3 +186,35 @@ async def test_inject_context_raises_when_dead(mock_websocket, mock_settings):
 
     with pytest.raises(AliyunClientError):
         await client.inject_context("消费者说: 我要退")
+
+
+# ---------- VAD 参数可配置（2026-10-23 弱麦调优） ----------
+
+@pytest.mark.asyncio
+async def test_session_update_uses_default_vad_params(mock_websocket, mock_settings):
+    """默认断句参数应为 1200ms / 0.5（弱麦调优后）。"""
+    client = AliyunClient(
+        api_key="sk-test", ws_url="wss://test", voice="v", system_prompt="x",
+    )
+    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
+        await client.connect(on_audio_delta=AsyncMock(), on_transcript=AsyncMock(), on_response_done=AsyncMock())
+    sent = json.loads(mock_websocket.send.call_args_list[0].args[0])
+    td = sent["session"]["turn_detection"]
+    assert td["type"] == "server_vad"
+    assert td["silence_duration_ms"] == 1200
+    assert td["threshold"] == 0.5
+
+
+@pytest.mark.asyncio
+async def test_session_update_uses_custom_vad_params(mock_websocket, mock_settings):
+    """构造参数可覆盖 VAD 断句参数（来源 Settings / 环境变量）。"""
+    client = AliyunClient(
+        api_key="sk-test", ws_url="wss://test", voice="v", system_prompt="x",
+        vad_silence_duration_ms=1500, vad_threshold=0.4,
+    )
+    with patch("backend.aliyun_client.websockets.connect", new=AsyncMock(return_value=mock_websocket)):
+        await client.connect(on_audio_delta=AsyncMock(), on_transcript=AsyncMock(), on_response_done=AsyncMock())
+    sent = json.loads(mock_websocket.send.call_args_list[0].args[0])
+    td = sent["session"]["turn_detection"]
+    assert td["silence_duration_ms"] == 1500
+    assert td["threshold"] == 0.4

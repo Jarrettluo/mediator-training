@@ -510,6 +510,8 @@ async def create_session(req: CreateSessionReq, user: dict = Depends(require_aut
             api_key=settings.dashscope_api_key,
             ws_url=settings.ali_ws_url,
             owner_uid=user["uid"],
+            vad_silence_duration_ms=settings.vad_silence_duration_ms,
+            vad_threshold=settings.vad_threshold,
         )
     # 创建 session row in DB
     await asyncio.to_thread(create_session_row, session_id, req.case_id, user["uid"])
@@ -771,6 +773,24 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                     logger.warning(f"[{session_id[:8]}] feed audio to {dead_npc} failed: upstream dead")
                     await ctx._on_npc_disconnect(dead_npc)
                     break
+
+            elif msg_type == "client_info":
+                # 客户端诊断上报(MIC_INFO):机型/浏览器/麦克风实况,排查弱麦问题用。
+                # 不落库,仅进日志;grep "CLIENT_INFO" 即可定位。
+                logger.info(
+                    f"[{session_id[:8]}] CLIENT_INFO "
+                    f"platform={msg.get('platform')} wechat={msg.get('wechat')} "
+                    f"sampleRate={msg.get('sampleRate')} mic={msg.get('mic')} "
+                    f"screen={msg.get('screen')} dpr={msg.get('dpr')} "
+                    f"ua={str(msg.get('ua', ''))[:200]}"
+                )
+
+            elif msg_type == "mic_stats":
+                # 麦克风电平统计(每 ~60s):avg/max 低到贴地 → 弱麦实锤。
+                logger.info(
+                    f"[{session_id[:8]}] MIC_STATS avg={msg.get('avg')} "
+                    f"max={msg.get('max')} samples={msg.get('samples')}"
+                )
 
             elif msg_type == "end_session":
                 # 先确认告诉客户端"已结束",再异步清理 NPCs,避免 Aliyun 关闭

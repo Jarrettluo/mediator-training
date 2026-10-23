@@ -151,3 +151,12 @@ test("stop() 之后仍有 in-flight 的 pcm 到达也不会抛错", () => {
   assert.doesNotThrow(() => cap._onWorkletMessage(pcmMsg(640)));
   assert.equal(chunks.length, 0);
 });
+
+test("micInfo() 未启动时返回安全默认（诊断上报不因缺 stream 崩溃）", () => {
+  const cap = new AudioCapture();
+  const info = cap.micInfo();
+  assert.equal(info.sampleRate, null);
+  assert.equal(info.echoCancellation, null);
+  assert.equal(info.noiseSuppression, null);
+  assert.equal(info.autoGainControl, null);
+});

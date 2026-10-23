@@ -11,6 +11,11 @@ from websockets.exceptions import ConnectionClosed
 
 logger = logging.getLogger(__name__)
 
+# server_vad 默认参数(与 backend/config.py 的 Settings 默认保持一致;可被构造参数覆盖)
+# 2026-10-23 弱麦调优:断句等待放宽到 1200ms,减少半句截断。
+DEFAULT_VAD_SILENCE_MS = 1200
+DEFAULT_VAD_THRESHOLD = 0.5
+
 
 class AliyunClientError(Exception):
     """AliyunClient 错误"""
@@ -31,12 +36,19 @@ class AliyunClient:
         voice: Optional[str],
         system_prompt: str,
         turn_detection: str = "server_vad",
+        vad_silence_duration_ms: Optional[int] = None,
+        vad_threshold: Optional[float] = None,
     ):
         self.api_key = api_key
         self.ws_url = ws_url
         self.voice = voice
         self.system_prompt = system_prompt
         self.turn_detection = turn_detection
+        # VAD 调优参数(None → 用模块默认值),来源:Settings(可经环境变量覆写)
+        self.vad_silence_duration_ms = (
+            DEFAULT_VAD_SILENCE_MS if vad_silence_duration_ms is None else vad_silence_duration_ms
+        )
+        self.vad_threshold = DEFAULT_VAD_THRESHOLD if vad_threshold is None else vad_threshold
         self.ws: Optional[WebSocketClientProtocol] = None
         self._running = False
         self._dead = False
@@ -107,7 +119,11 @@ class AliyunClient:
         # 参考 docs/reference/aliyun-realtime/qwen-audio-docs.md
         td = self.turn_detection
         if td == "server_vad":
-            td_obj = {"type": "server_vad", "threshold": 0.5, "silence_duration_ms": 800}
+            td_obj = {
+                "type": "server_vad",
+                "threshold": self.vad_threshold,
+                "silence_duration_ms": self.vad_silence_duration_ms,
+            }
         elif td == "smart_turn":
             td_obj = {"type": "smart_turn"}
         elif td in ("manual", "null", None, ""):
@@ -127,6 +143,7 @@ class AliyunClient:
                 "turn_detection": td_obj,
             },
         }
+        logger.debug(f"session.update turn_detection={td_obj}")
         try:
             await self.ws.send(json.dumps(session_config))
         except Exception:
