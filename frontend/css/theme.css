@@ -98,6 +98,19 @@ body {
   color: var(--text-primary);
   background: var(--bg-primary);
   overflow-x: hidden;
+  /* 字号锁定第一层：禁止微信 / 系统字体大小自动放大文字。
+     第二层见 js/font-lock.js（行内 !important + WeixinJSBridge 重置字号档位）。 */
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
+}
+
+/* 表单控件同样禁止字号自动放大（不改变继承字号，避免动到既有版式） */
+input,
+button,
+textarea,
+select {
+  -webkit-text-size-adjust: 100% !important;
+  text-size-adjust: 100% !important;
 }
 
 /* 训练页需要把整个页面锁在视口内,只有 .training-main 内部滚动。

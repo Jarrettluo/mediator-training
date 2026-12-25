@@ -1,6 +1,6 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.4-20261023";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.4-20261023";
+import { listCases, createSession } from "../api.js?v=v0.0.5-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.5-20261226";
 
 const $app = document.getElementById("app");
 

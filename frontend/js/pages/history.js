@@ -1,7 +1,7 @@
-import { listHistory, clearHistory } from "../api.js?v=v0.0.4-20261023";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.4-20261023";
-import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.4-20261023";
-import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.4-20261023";
+import { listHistory, clearHistory } from "../api.js?v=v0.0.5-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.5-20261226";
+import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.5-20261226";
+import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.5-20261226";
 
 const $app = document.getElementById("app");
 

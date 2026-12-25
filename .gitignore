@@ -12,6 +12,8 @@ venv/
 
 # 数据
 data/*.db
+data/*.db-wal
+data/*.db-shm
 backend/data/*.db
 
 # 编辑器

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#6C63FF">
+  <meta name="theme-color" content="#F6F5F1">
   <title>调解员训练系统 · 登录</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./assets/icons/icon-180.png">
@@ -11,47 +11,41 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="调解训练">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="./css/login.css?v=v0.0.4-20261023">
+  <link rel="stylesheet" href="./css/login.css?v=v0.0.5-20261226">
+  <script src="./js/font-lock.js"></script>
 </head>
 <body>
 <div class="app">
-  <div class="glow-spot"></div>
   <div class="login-wrap">
     <div class="brand">
       <div class="brand-icon"><i class="fa-solid fa-scale-balanced"></i></div>
-      <div class="brand-title">调解员训练系统</div>
+      <h1 class="brand-title">调解员训练系统</h1>
       <div class="brand-sub">Mediator Training System</div>
     </div>
     <div class="glass-card">
       <div class="field">
         <label class="field-label" for="phone">手机号 / 管理员账号</label>
         <div class="field-input-wrap">
-          <div class="input-icon"><i class="fa-solid fa-user"></i></div>
           <input class="field-input" type="text" id="phone" placeholder="请输入手机号或管理员账号"
                  autocomplete="username" autocapitalize="off" spellcheck="false">
         </div>
       </div>
-      <div class="field">
+      <div class="field field--with-aside">
         <label class="field-label" for="password">密码</label>
         <div class="field-input-wrap">
-          <div class="input-icon"><i class="fa-solid fa-lock"></i></div>
           <input class="field-input" type="password" id="password" placeholder="请输入密码"
                  autocomplete="current-password">
           <button class="toggle-pw" id="togglePw" type="button" aria-label="显示密码">
             <i class="fa-solid fa-eye" id="eyeIcon"></i>
           </button>
         </div>
+        <button class="field-aside" id="forgotLink" type="button">忘记密码？</button>
       </div>
-      <button class="btn-login" id="btnLogin" type="button">登 录</button>
+      <button class="btn-login" id="btnLogin" type="button">登录</button>
       <div class="helper-row">
-        <button class="helper-link" id="forgotLink" type="button">忘记密码？</button>
+        <span class="helper-hint">还没有账号</span>
         <button class="helper-link" id="registerLink" type="button">注册账号</button>
       </div>
-    </div>
-    <div class="role-dots">
-      <span class="role-dot consumer"></span>
-      <span class="role-dot primary"></span>
-      <span class="role-dot merchant"></span>
     </div>
     <div class="footer-note"></div>
   </div>
@@ -64,6 +58,6 @@
     });
   }
 </script>
-<script type="module" src="./js/pages/login.js?v=v0.0.4-20261023"></script>
+<script type="module" src="./js/pages/login.js?v=v0.0.5-20261226"></script>
 </body>
 </html>

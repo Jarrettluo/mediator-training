@@ -16,6 +16,14 @@ os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173")
 os.environ.setdefault("SESSION_SECRET", "test-secret-key")
 os.environ.setdefault("ADMIN_PASSWORD_HASH", "pbkdf2_sha256$120000$aW50ZWdyYXRpb24tc2FsdA$7b62432fc29f31a6ab0b23cb4d78b4d5ba8081a2ce61907f273e7b1b8b281371")
 
+# ⚠️ 测试必须用自己的临时 SQLite，否则 reset_db() 会删掉开发库 data/mediation.db。
+# settings 是模块级单例（导入时就固定了 sqlite_path），后续 monkeypatch.setenv 无效，
+# 所以必须在这里、在导入 backend 之前设好。
+import tempfile
+os.environ.setdefault(
+    "SQLITE_PATH", os.path.join(tempfile.mkdtemp(prefix="trainning-tests-"), "test.db")
+)
+
 
 @pytest.fixture
 def tmp_sqlite_path(tmp_path):

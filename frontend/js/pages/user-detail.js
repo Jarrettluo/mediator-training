@@ -1,9 +1,9 @@
 // 用户详情页：由 admin 用户列表跳入，?uid= 指定用户。
 // 数据来自 GET /api/users/{uid}；改角色/禁用走 PATCH /api/users/{uid}。
 // 案例历史卡片与渲染工具复用 ../users.js，与管理页/admin 保持一致。
-import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.4-20261023";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.4-20261023";
-import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.4-20261023";
+import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.5-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.5-20261226";
+import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.5-20261226";
 
 const $app = document.getElementById("app");
 

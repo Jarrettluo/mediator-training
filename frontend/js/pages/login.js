@@ -1,6 +1,6 @@
 // 登录页逻辑：表单校验 → POST /api/auth/login → 成功跳首页
-import { login } from "../api.js?v=v0.0.4-20261023";
-import { APP_VERSION } from "../version.js?v=v0.0.4-20261023";
+import { login } from "../api.js?v=v0.0.5-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.5-20261226";
 
 // 版本页脚(单一来源 version.js,避免与设置页漂移)
 document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
@@ -49,7 +49,7 @@ async function doLogin() {
   btn.textContent = "登录中…";
   const res = await login(account, password);
   btn.disabled = false;
-  btn.textContent = "登 录";
+  btn.textContent = "登录";
 
   if (res.ok) {
     showToast("✓ 登录成功，进入训练系统", 1200);

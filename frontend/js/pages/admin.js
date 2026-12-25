@@ -1,8 +1,8 @@
 // 管理中心：两个标签页 —— 用户管理 + 案例历史。
 // 用户列表/详情动作走 /api/users*；案例历史走 /api/history（支持按用户过滤 + 排序）。
 // 渲染工具集中 ../users.js，与用户详情页共用同一套卡片样式。
-import { listUsers, listHistory } from "../api.js?v=v0.0.4-20261023";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.4-20261023";
+import { listUsers, listHistory } from "../api.js?v=v0.0.5-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.5-20261226";
 import {
   escapeHtml,
   maskPhone,
@@ -10,7 +10,7 @@ import {
   avatarIndex,
   relTime,
   historyCardHtml,
-} from "../users.js?v=v0.0.4-20261023";
+} from "../users.js?v=v0.0.5-20261226";
 
 const $app = document.getElementById("app");
 
