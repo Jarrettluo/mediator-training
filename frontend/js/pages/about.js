@@ -1,7 +1,7 @@
 // 关于软件页 —— 公开页（未登录也能从登录页进来查看）。
 // 内容：功能 / 原理 / 使用 / 开源地址 / 关于作者。
-import { icon, brandMark } from "../icons.js?v=v0.0.16-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.16-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.17-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.17-20261226";
 
 const $app = document.getElementById("app");
 
@@ -62,7 +62,6 @@ function render() {
           "双 AI 角色：每个角色有独立的 system_prompt（立场 → 让步阶梯 → 硬底线 → 约束），切换标签即切换上下文，两个 NPC 互不串台",
           "AI 评分：训练结束后，把完整对话记录 + 剧本背景交给大模型，按 100 分制逐维度打分并给出文字意见",
           "案例解析：自由格式的案情文本 → 大模型抽取标题、摘要、难度、标签与双方角色 → 预览编辑确认后入库",
-          "架构：前端纯静态 PWA（无构建步骤）+ FastAPI 后端 + SQLite，身份只认签名 Cookie 里的 uid",
         ])}
       </section>
 
