@@ -8,6 +8,24 @@ class Settings(BaseSettings):
     dashscope_api_key: str
     ali_ws_url: str
 
+    # 调解员专用实时 ASR(自动路由的耳朵)。默认走 DashScope run-task 协议。
+    asr_ws_url: str = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
+    asr_model: str = "fun-asr-realtime"
+    # 句尾静音阈值(ms)。500ms 比 1300ms 默认值跟手得多,又不容易把一句切成两半。
+    asr_sentence_silence_ms: int = 500
+
+    # 自动路由:调解员说完一句 → 判该谁说 → 自动切人 + 触发响应
+    # 默认关:老的手动切标签流程不变;dev/试验环境在 .env 里置 AUTO_ROUTE=true 开启。
+    auto_route: bool = False
+    # 路由判定用的小模型(0/1/2 单 token 输出)。留空则用 llm_model。
+    router_model: str = "deepseek-v4.1-flash"
+    # 路由判定的超时(秒)。超时直接走规则兜底,不能卡住对话。
+    router_timeout: float = 2.5
+    # NPC 上游「180s 无响应即断」的保活间隔(秒)。实测 session.update 心跳不扰动上下文。
+    npc_ping_seconds: float = 45.0
+    # ASR 上游「23s 无音频即 task-failed」的静音保活间隔(秒)
+    asr_silence_keepalive_seconds: float = 1.0
+
     # 数据库
     sqlite_path: str = "./data/mediation.db"
 

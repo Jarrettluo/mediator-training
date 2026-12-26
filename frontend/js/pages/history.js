@@ -1,9 +1,9 @@
-import { listHistory, clearHistory } from "../api.js?v=v0.0.23-20261226";
-import { icon } from "../icons.js?v=v0.0.23-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.23-20261226";
-import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.23-20261226";
-import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.23-20261226";
-import { toast, confirmDialog, skeletonCards } from "../ui.js?v=v0.0.23-20261226";
+import { listHistory, clearHistory } from "../api.js?v=v0.0.24-20261227";
+import { icon } from "../icons.js?v=v0.0.24-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.24-20261227";
+import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.24-20261227";
+import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.24-20261227";
+import { toast, confirmDialog, skeletonCards } from "../ui.js?v=v0.0.24-20261227";
 
 const $app = document.getElementById("app");
 

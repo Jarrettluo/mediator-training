@@ -1,13 +1,13 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.23-20261226";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.23-20261226";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.23-20261226";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.23-20261226";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.23-20261226";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.23-20261226";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.23-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.23-20261226";
-import { toast } from "../ui.js?v=v0.0.23-20261226";
+import { TrainingWS } from "../ws.js?v=v0.0.24-20261227";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.24-20261227";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.24-20261227";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.24-20261227";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.24-20261227";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.24-20261227";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.24-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.24-20261227";
+import { toast } from "../ui.js?v=v0.0.24-20261227";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -27,6 +27,9 @@ document.body.classList.add("training-active");
 const state = {
   active: null,
   unread: { consumer: 0, operator: 0 },
+  // 自动路由：调解员说完一句，后端判「该谁说」并自动切人。
+  // 此时标签不再“点一下就切人”，而是视觉跟随 + 点击=让这位现在回答。
+  autoRoute: false,
 };
 
 const ws = new TrainingWS(sessionId);
@@ -47,8 +50,19 @@ let disconnectTimer = null;  // ws 'error' 断线后延迟离开的定时器引�
 let leaving = false;       // 已决定离开本页,防多次跳转
 let tornDown = false;      // teardown 幂等
 let micStats = { count: 0, sum: 0, max: 0, lastSent: 0 };  // 麦克风 rms 统计（诊断上报）
+let _lastGate = null;      // updateGate 上次的判定（只用于日志去重）
 
 const RESUME_DELAY_MS = 500;
+
+// 调试探针（自动化验收用；不改变任何行为）
+window.__trainingDebug = () => ({
+  active: state.active,
+  autoRoute: state.autoRoute,
+  npcSpeaking,
+  playing: player.isPlaying,
+  paused: capture.isPaused,
+  micPaused: micBar.element.classList.contains("mic-bar--paused"),
+});
 
 // --- 调试日志 ---
 const _t0 = Date.now();
@@ -92,6 +106,11 @@ function endTraining() {
 
 function updateGate() {
   const shouldPause = npcSpeaking || player.isPlaying;
+  // 只在状态翻转时打一行：卡在“对方正在说话”这种问题靠它定位
+  if (shouldPause !== _lastGate) {
+    _lastGate = shouldPause;
+    debugLog(`gate ${shouldPause ? "PAUSE" : "resume"} (speaking=${npcSpeaking} playing=${player.isPlaying})`);
+  }
   if (shouldPause) {
     if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
     capture.setPaused(true);
@@ -160,17 +179,40 @@ function initComponents() {
 function buildSwitcher() {
   switcher = new RoleSwitcher({
     npcs,
-    onSwitch: (npcId) => activateNpc(npcId),
+    onSwitch: (npcId) => {
+      // 自动路由：点标签 = 让这位现在回答（后端的 force_npc）
+      if (state.autoRoute) {
+        debugLog(`force ${npcId}`);
+        ws.send({ type: "activate_npc", npc: npcId });
+      } else {
+        activateNpc(npcId);
+      }
+    },
   });
   document.getElementById("switcher-host").replaceWith(switcher.element);
 }
 
 // ============ 切换 ============
 
-function activateNpc(npcId) {
-  if (state.active === npcId) return;
-  debugLog(`activate ${npcId}`);
+/** 头部提示文案：自动模式交代「谁在说 / 该干什么」，手动模式保持原样。 */
+function refreshHead() {
+  const head = document.getElementById("chat-head");
+  if (!head) return;
+  if (!state.active) {
+    head.textContent = "正在连接…";
+    return;
+  }
+  const npc = npcs.find((n) => n.npc_id === state.active);
+  const name = npc ? speakName(npc) : state.active;
+  if (state.autoRoute) {
+    head.textContent = npcSpeaking ? `正在听 ${name} 说` : "直接说话，系统自动分配";
+    return;
+  }
+  head.textContent = `正在与 ${name} 对话`;
+}
 
+/** 把界面切到某个「对话对象」（纯视图切换，不发 WS）。 */
+function selectNpc(npcId) {
   state.active = npcId;
   state.unread[npcId] = 0;
   // 角色色靠 .training-app[data-role] 切换（不用 :has()，省得挑浏览器版本）
@@ -181,8 +223,15 @@ function activateNpc(npcId) {
 
   const npc = npcs.find((n) => n.npc_id === npcId);
   micBar.setActive(npcId, npc ? speakName(npc) : "");
-  document.getElementById("chat-head").textContent =
-    `正在与 ${npc ? speakName(npc) : npcId} 对话`;
+  refreshHead();
+}
+
+/** 手动模式：切到某个 NPC 并让它接话（发 activate_npc，后端会注入摘要并触发）。 */
+function activateNpc(npcId) {
+  if (state.active === npcId) return;
+  debugLog(`activate ${npcId}`);
+
+  selectNpc(npcId);
 
   // 立刻静音：旧 NPC 的尾巴不该被听到（它的整段文本稍后会作为未读出现）
   player.setMuted(true);
@@ -190,6 +239,14 @@ function activateNpc(npcId) {
   updateGate();
 
   ws.send({ type: "activate_npc", npc: npcId });
+}
+
+/** 自动模式：跟随下一个说话人（不发 WS，后端已经决定了）。 */
+function followNpc(npcId, { cutAudio = true } = {}) {
+  if (!npcId || state.active === npcId) return;
+  debugLog(`follow ${npcId}`);
+  selectNpc(npcId);
+  if (cutAudio) player.setMuted(true);
 }
 
 // ============ WS ============
@@ -200,12 +257,25 @@ function bindWSHandlers() {
     npcs = msg.npcs;
     if (!initialized) {
       initialized = true;
+      state.autoRoute = !!msg.auto_route;
       buildSwitcher();
-      activateNpc(npcs[0].npc_id);
+      if (state.autoRoute) {
+        // 自动路由：开场不指定对象，等调解员第一句由后端决定谁接。
+        // 绝不能像手动模式那样 activateNpc(npcs[0]) —— 那会直接触发 NPC 自说自话。
+        const names = {};
+        for (const n of npcs) names[n.npc_id] = speakName(n);
+        bubbles.setNames(names);
+        bubbles.setMerged(true);
+        micBar.setAutoRoute(true);
+        selectNpc(npcs[0].npc_id);
+        player.setMuted(false);
+      } else {
+        activateNpc(npcs[0].npc_id);
+      }
       showStartOverlay();
     } else {
       // 重连:不重建 UI、不重放蒙层,只把后端路由恢复到当前激活 NPC
-      if (state.active) {
+      if (state.active && !state.autoRoute) {
         ws.send({ type: "activate_npc", npc: state.active });
       }
       player.setMuted(false);
@@ -215,8 +285,15 @@ function bindWSHandlers() {
 
   ws.on("npc_activated", (msg) => {
     debugLog(`npc_activated ${msg.npc}`);
+    // 自动路由：后端选定人选后会先发 npc_activated，界面跟着切
+    if (state.autoRoute) followNpc(msg.npc, { cutAudio: false });
     player.setMuted(false);
     updateGate();
+  });
+
+  // 路由决策（只做可见反馈：谁接、为何、耗时），不影响音频
+  ws.on("route_decision", (msg) => {
+    debugLog(`route ${msg.next || msg.npc || "none"} src=${msg.source || "-"} ${msg.latency_ms || 0}ms`);
   });
 
   ws.on("npc_stop_audio", () => {
@@ -227,12 +304,14 @@ function bindWSHandlers() {
   ws.on("npc_response_started", (msg) => {
     if (msg.npc !== state.active) return;
     npcSpeaking = true;
+    refreshHead();
     updateGate();
   });
 
   ws.on("npc_response_done", (msg) => {
     if (msg.npc !== state.active) return;
     npcSpeaking = false;
+    refreshHead();
     updateGate();
   });
 
@@ -261,7 +340,9 @@ function bindWSHandlers() {
       // 只驱动底部回显；回显区不分标签。
       // 服务端若不下发该事件，回显退化为整段一次性出现
       // （见 docs/reference/asr-delta-verification.md）
-      asrText += msg.delta;
+      // 自动路由（fun-asr）下服务端给的是整段累计文本 text，会回改前文；
+      // 手动模式（qwen-audio）给的是增量 delta，两者都要兼容。
+      asrText = typeof msg.text === "string" ? msg.text : asrText + (msg.delta || "");
       micBar.setEcho(asrText);
       return;
     }
@@ -489,3 +570,14 @@ async function init() {
 }
 
 init();
+
+// 诊断钩子（dev 排查自动路由/半双工门控用，不进任何逻辑）
+window.__dbg = () => ({
+  active: state.active,
+  autoRoute: state.autoRoute,
+  npcSpeaking,
+  playing: player.isPlaying,
+  paused: capture.isPaused,
+  muted: player._isMuted,
+  resumeTimer: !!resumeTimer,
+});

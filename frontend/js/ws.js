@@ -16,6 +16,7 @@ export class TrainingWS {
       transcript: [],
       transcript_delta: [],
       audio_chunk: [],
+      route_decision: [],
       session_ended: [],
       error: [],
     };

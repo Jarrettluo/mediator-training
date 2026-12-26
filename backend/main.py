@@ -22,6 +22,9 @@ from backend.case_loader import CaseConfig, CaseLoader, CaseLoadError, case_conf
 from backend.session_manager import session_manager, SessionManager, Session, SESSION_IDLE_TTL_SECONDS
 from backend.audio_router import AudioRouter
 from backend.aliyun_client import AliyunClientError
+from backend.asr_client import AsrClient
+from backend.director import TurnDirector
+from backend import turn_router
 from backend.transcript_log import TranscriptLog, TranscriptEntry
 from backend.db import (
     init_db,
@@ -512,6 +515,8 @@ async def create_session(req: CreateSessionReq, user: dict = Depends(require_aut
             owner_uid=user["uid"],
             vad_silence_duration_ms=settings.vad_silence_duration_ms,
             vad_threshold=settings.vad_threshold,
+            auto_route=settings.auto_route,
+            ping_seconds=settings.npc_ping_seconds if settings.auto_route else 0.0,
         )
     # 创建 session row in DB
     await asyncio.to_thread(create_session_row, session_id, req.case_id, user["uid"])
@@ -557,10 +562,18 @@ async def api_clear_history():
 
 class ActiveSession:
     """单个活跃 WebSocket 连接的会话上下文"""
-    def __init__(self, session: Session, log: TranscriptLog, router: AudioRouter):
+    def __init__(
+        self,
+        session: Session,
+        log: TranscriptLog,
+        router: AudioRouter,
+        director: Optional[TurnDirector] = None,
+    ):
         self.session = session
         self.log = log
         self.router = router
+        # 自动路由调度器（auto_route 关时为 None，旧的「手动切标签」跨不变）
+        self.director = director
         # 客户端当前"应该听到"的 NPC。
         # 用于过滤掉旧 NPC 残留的 audio_chunk,防止切换瞬间的尾巴与新 NPC 开头叠加
         self._frontend_active_npc: Optional[str] = None
@@ -624,6 +637,9 @@ class ActiveSession:
                 # 前端据此把调解员气泡放进正确的标签，而不是当前的 active 标签。
                 "npc": npc_id,
             })
+        # 自动路由：这个 NPC 说的话同步给其他 NPC（全场上下文一致）
+        if role == "assistant" and self.director:
+            await self.director.on_npc_said(npc_id, text)
 
     async def _on_npc_transcript_delta(self, npc_id: str, role: str, delta: str):
         """流式转写增量:边说边出字。
@@ -646,11 +662,15 @@ class ActiveSession:
                 "npc": npc_id,
                 "response_id": response_id,
             })
+        if self.director:
+            await self.director.on_npc_started(npc_id)
 
     async def _on_npc_response_done(self, npc_id: str):
         # 下发给前端：半双工门控需要知道 NPC 这一轮说完了（音频可能还在播）。
         if hasattr(self, "_ws_send"):
             await self._ws_send({"type": "npc_response_done", "npc": npc_id})
+        if self.director:
+            await self.director.on_npc_done(npc_id)
 
     async def _on_npc_disconnect(self, npc_id: str):
         """上游语音连接断开(快速失败):通知前端优雅结束训练。幂等(每个 NPC 只发一次)。"""
@@ -701,10 +721,43 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
         await ws.send_json(data)
     ctx._ws_send = send_json
 
+    # 自动路由：调解员的声音不再喂给 NPC，而是进独立的 ASR；路由判定后
+    # 再让该说话的 NPC 用“注入文字 + response.create”开口。
+    # 取会话创建时的快照（session.auto_route），避免中途改配置导致半程生效。
+    # `is True` 而不是真值判断：测试里的 Session 是 MagicMock，属性会变成
+    # MagicMock（真值且不可 JSON 序列化），只有显式 True 才算开启。
+    auto_route = session.auto_route is True
+    asr: Optional[AsrClient] = None
+    if auto_route:
+        director = TurnDirector(
+            case=session.case_config,
+            log=log,
+            audio_router=router,
+            npcs=session.npc_sessions,
+            send=send_json,
+            set_frontend_active=lambda npc_id: setattr(ctx, "_frontend_active_npc", npc_id),
+            on_npc_dead=ctx._on_npc_disconnect,
+        )
+        ctx.director = director
+        asr = AsrClient(
+            api_key=settings.dashscope_api_key,
+            ws_url=settings.asr_ws_url,
+            model=settings.asr_model,
+            max_sentence_silence=settings.asr_sentence_silence_ms,
+            silence_keepalive_seconds=settings.asr_silence_keepalive_seconds,
+        )
+        asr.configure(
+            on_partial=director.on_asr_partial,
+            on_final=director.on_asr_final,
+            on_unavailable=director.on_asr_unavailable,
+        )
+        ctx.asr = asr
+
     # 推送 session_started
     await ws.send_json({
         "type": "session_started",
         "session_id": session_id,
+        "auto_route": auto_route,
         "case": {
             "case_id": session.case_config.case_id,
             "title": session.case_config.title,
@@ -731,6 +784,13 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
 
             if msg_type == "activate_npc":
                 npc_id = msg["npc"]
+                if ctx.director:
+                    # 自动路由：手动点标签 = 直接接管，让这个角色现在就说
+                    try:
+                        await ctx.director.force_npc(npc_id, speak=True)
+                    except Exception:
+                        logger.exception(f"[{session_id[:8]}] force_npc failed")
+                    continue
                 old_npc = router.active_npc
                 logger.info(
                     f"[{session_id[:8]}] SWITCH {old_npc} -> {npc_id}"
@@ -763,8 +823,11 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                     logger.debug(
                         f"[{session_id[:8]}] RECV audio_chunk from mediator "
                         f"#{ctx._mediator_chunk_count} bytes={len(audio_bytes)} "
-                        f"-> {router.active_npc}"
+                        f"-> {('asr' if asr else router.active_npc)}"
                     )
+                if asr is not None:
+                    await asr.send_audio(audio_bytes)
+                    continue
                 try:
                     await router.feed_mediator_audio(audio_bytes)
                 except (AliyunClientError, ConnectionClosed):
@@ -807,6 +870,18 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
     except Exception as e:
         logger.exception(f"WebSocket error: {e}")
         await _finalize_session(session_id, log)
+    finally:
+        # 自动路由的旁路资源：ASR 上游连接 + 调度器定时任务，跟着 WS 一起收。
+        if asr is not None:
+            try:
+                await asr.close()
+            except Exception:
+                logger.debug("asr close failed", exc_info=True)
+        if ctx.director is not None:
+            try:
+                await ctx.director.close()
+            except Exception:
+                logger.debug("director close failed", exc_info=True)
 
 
 # ============ 静态文件(前端) ============

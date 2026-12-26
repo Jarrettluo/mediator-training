@@ -194,6 +194,56 @@ class AliyunClient:
         # 2. 触发响应
         await self.ws.send(json.dumps({"type": "response.create"}))
 
+    async def push_text(self, text: str) -> None:
+        """只往上下文里塞一条文字(role=user), 不触发响应。
+
+        自动路由模式:调解员和另一方的话都由这里扇出给每个 NPC,
+        大家始终知道全场的对话;轮到自己时再 trigger_response()。
+        """
+        if self._dead:
+            raise AliyunClientError("upstream WebSocket is dead")
+        if not self.ws:
+            raise AliyunClientError("WebSocket not connected")
+        await self.ws.send(json.dumps({
+            "type": "conversation.item.create",
+            "item": {
+                "type": "message",
+                "role": "user",
+                "content": [{"type": "input_text", "text": text}],
+            },
+        }))
+
+    async def trigger_response(self, instructions: Optional[str] = None) -> None:
+        """让模型对着当前上下文说一句(手动模式下的唯一触发口)。
+
+        instructions 不为空时随 response.create 下发「只对这一轮生效」的附加指令，
+        不改 session 级 instructions（不污染后续轮次，也不需要额外的 session.update）。
+        实测：把「开口不能带称呼」放在这里，比写在 system prompt 里稳定得多。
+        """
+        if self._dead:
+            raise AliyunClientError("upstream WebSocket is dead")
+        if not self.ws:
+            raise AliyunClientError("WebSocket not connected")
+        msg: dict = {"type": "response.create"}
+        if instructions:
+            logger.debug(f"trigger_response instructions={instructions[:60]!r}")
+            msg["response"] = {"modalities": ["text", "audio"], "instructions": instructions}
+        await self.ws.send(json.dumps(msg))
+
+    async def ping(self) -> None:
+        """空轮次保活。
+
+        实测(2026-12-26):上游 180s 没有任何响应就会 `response_idle_timeout` 强断。
+        重发一次同 instructions 的 `session.update` 即可续命 —— 不产生对话项、
+        不污染上下文(实测 inject 前后同一问题的回答一致)。
+        """
+        if self._dead or not self.ws:
+            return
+        await self.ws.send(json.dumps({
+            "type": "session.update",
+            "session": {"instructions": self.system_prompt},
+        }))
+
     async def close(self) -> None:
         """关闭 WebSocket"""
         self._running = False

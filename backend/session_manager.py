@@ -26,6 +26,8 @@ class Session:
     last_activity: float = 0.0
     # 是否曾建立过 WS 连接:回收时用它决定要不要补写 DB 结束标记(与否都避免孤儿漏历史)。
     ever_connected: bool = False
+    # 该会话是否启用自动路由:创建时定下,断线/热改配置也不会变。
+    auto_route: bool = False
 
 
 class SessionManager:
@@ -42,6 +44,8 @@ class SessionManager:
         owner_uid: str,
         vad_silence_duration_ms: Optional[int] = None,
         vad_threshold: Optional[float] = None,
+        auto_route: bool = False,
+        ping_seconds: float = 0.0,
     ) -> str:
         """创建训练会话, 为每个 NPC 启动一个 NpcSession。
 
@@ -61,6 +65,8 @@ class SessionManager:
                     ws_url=ws_url,
                     vad_silence_duration_ms=vad_silence_duration_ms,
                     vad_threshold=vad_threshold,
+                    auto_route=auto_route,
+                    ping_seconds=ping_seconds,
                 )
                 # 注意:start 回调由 main.py 在收到 WebSocket 消息时设置
                 # 这里先用占位回调, 真正的回调在 ws handler 中替换
@@ -87,6 +93,7 @@ class SessionManager:
             npc_sessions=npc_sessions,
             owner_uid=owner_uid,
             last_activity=now,
+            auto_route=auto_route,
         )
         logger.info(f"Session {session_id} created for case {case_config.case_id}")
         return session_id

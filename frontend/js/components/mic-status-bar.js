@@ -3,6 +3,8 @@ export class MicStatusBar {
   constructor() {
     this._speakName = "";
     this._paused = false;
+    // 自动路由：不再「对某人说」——调解员随便说，系统判该谁说
+    this._autoRoute = false;
     this.element = this._render();
     this._renderLabel();
   }
@@ -39,7 +41,16 @@ export class MicStatusBar {
       label.textContent = "对方正在说话…";
       return;
     }
+    if (this._autoRoute) {
+      label.textContent = "正在听你说";
+      return;
+    }
     label.textContent = this._speakName ? `正在对${this._speakName}说` : "准备开始";
+  }
+
+  setAutoRoute(flag) {
+    this._autoRoute = !!flag;
+    this._renderLabel();
   }
 
   setActive(npcId, speakName) {

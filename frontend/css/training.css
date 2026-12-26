@@ -218,6 +218,18 @@
   color: var(--text-muted);
   font-style: italic;
 }
+/* 自动路由：合并流里 NPC 气泡顶上的说话人名字（靠名字+音色分辨谁在说） */
+.bubble__who {
+  display: block;
+  margin-bottom: 2px;
+  font-size: var(--text-2xs);
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.bubble--consumer .bubble__who { color: var(--role-700); }
+.bubble--operator .bubble__who { color: var(--role-700); }
 .bubble--streaming { font-style: normal; color: var(--text-primary); }
 
 /* --- 底部 --- */
