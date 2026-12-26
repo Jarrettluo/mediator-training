@@ -1,9 +1,9 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, health } from "../api.js?v=v0.0.13-20261226";
-import { icon } from "../icons.js?v=v0.0.13-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.13-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.13-20261226";
-import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.13-20261226";
+import { logout, parseCase, createCase, listCases, health } from "../api.js?v=v0.0.14-20261226";
+import { icon } from "../icons.js?v=v0.0.14-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.14-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.14-20261226";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.14-20261226";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
@@ -64,6 +64,10 @@ function renderShell(user) {
       </section>
       <section class="settings__group">
         <h3>关于应用</h3>
+        <a class="settings__item settings__item--link" href="./about.html">
+          <span class="settings__label">关于软件</span>
+          <span class="settings__chevron" aria-hidden="true">${icon("chevron-right", { size: 18 })}</span>
+        </a>
         <p class="settings__about">调解员训练系统 —— 通过 AI NPC 实时语音角色扮演，训练消费纠纷调解技能。</p>
         <div class="settings__item">
           <span class="settings__label">应用名称</span>
@@ -91,13 +95,17 @@ function renderShell(user) {
         <h3>账号</h3>
         <div class="settings__item">
           <span class="settings__label">当前登录</span>
-          <button class="settings__btn settings__btn--danger" id="logout-btn" type="button">退出登录</button>
+          <span class="settings__value">${escapeHtml(user.nickname || user.phone || "—")}</span>
         </div>
+        <button class="settings__item settings__item--link settings__item--danger" id="logout-btn" type="button">
+          <span class="settings__label">退出登录</span>
+          <span class="settings__chevron" aria-hidden="true">${icon("chevron-right", { size: 18 })}</span>
+        </button>
         ${user.role === "admin" ? `
-        <div class="settings__item">
+        <a class="settings__item settings__item--link" href="./admin.html">
           <span class="settings__label">管理中心</span>
-          <a class="settings__btn" href="./admin.html">进入管理</a>
-        </div>` : ""}
+          <span class="settings__chevron" aria-hidden="true">${icon("chevron-right", { size: 18 })}</span>
+        </a>` : ""}
       </section>
     </main>
   `;

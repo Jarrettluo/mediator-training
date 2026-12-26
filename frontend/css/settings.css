@@ -39,6 +39,31 @@
 .settings__value--ok { color: var(--color-consumer); }
 .settings__value--error { color: var(--color-mic); }
 
+/* 整行可点的设置项（关于软件 / 退出登录 / 管理中心）：热区 = 整行 */
+.settings__item--link {
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-3) 0;
+  color: inherit;
+  text-decoration: none;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+.settings__item--link:hover .settings__label { color: var(--text-primary); }
+.settings__item--link:active { background: var(--bg-secondary); }
+.settings__item--link .settings__label { font-size: var(--text-sm); }
+.settings__item--danger .settings__label { color: var(--color-mic); }
+.settings__chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+}
+
 .settings__btn {
   padding: var(--space-1) var(--space-3);
   color: var(--color-primary-ink);

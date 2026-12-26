@@ -242,15 +242,36 @@ body {
   letter-spacing: 0.04em;
 }
 
+/* 登录/注册页底的「关于软件」入口（公开页，未登录可看） */
+.footer-about {
+  margin-top: var(--space-3);
+  text-align: center;
+}
+.footer-about a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-decoration: none;
+  border-radius: var(--radius-full);
+  transition: background 140ms ease, color 140ms ease;
+}
+.footer-about a:hover { color: var(--text-primary); background: var(--bg-secondary); }
+.footer-about a:active { background: var(--gray-2); }
+
 /* 入场：整块淡入 */
 .brand,
 .glass-card,
-.footer-note {
+.footer-note,
+.footer-about {
   animation: fadeIn 0.42s ease-out both;
 }
 
 .glass-card { animation-delay: 0.06s; }
 .footer-note { animation-delay: 0.12s; }
+.footer-about { animation-delay: 0.16s; }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }

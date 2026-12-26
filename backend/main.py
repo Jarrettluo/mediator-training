@@ -894,6 +894,11 @@ if FRONTEND_DIR.is_dir():
     async def register_page():
         return FileResponse(FRONTEND_DIR / "register.html")
 
+    @app.get("/about.html")
+    async def about_page():
+        # 公开页：未登录也能从登录页点进来
+        return FileResponse(FRONTEND_DIR / "about.html")
+
     @app.get("/admin.html")
     async def admin_page(request: Request):
         return _admin_page(request, "admin.html")
