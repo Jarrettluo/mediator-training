@@ -1,9 +1,9 @@
 /* 设置页样式 */
 .settings {
-  padding: 24px var(--space-md) 40px;
+  padding: var(--space-6);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-4);
   flex: 1;             /* 顶栏固定(app-shell)时,下方内容区内部滚动 */
   min-height: 0;
   overflow-y: auto;
@@ -11,13 +11,13 @@
 }
 
 .settings__group {
-  padding: 17px;
+  padding: var(--space-4);
   background: var(--bg-card);
   border-radius: var(--radius-md);
 }
 
 .settings__group h3 {
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
   color: var(--text-primary);
   font-size: var(--text-md);
   font-weight: 600;
@@ -28,8 +28,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
-  padding: 9px 0;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
   font-size: var(--text-sm);
 }
 
@@ -40,7 +40,7 @@
 .settings__value--error { color: var(--color-mic); }
 
 .settings__btn {
-  padding: 7px 12px;
+  padding: var(--space-1) var(--space-3);
   color: var(--color-primary-ink);
   background: var(--color-primary-soft);
   border: 1px solid rgba(34, 95, 255, 0.2);
@@ -58,12 +58,12 @@
 .settings__btn:active { opacity: 0.8; }
 
 /* 案例库导入 */
-.import-box { display: flex; flex-direction: column; gap: 10px; }
+.import-box { display: flex; flex-direction: column; gap: var(--space-3); }
 .import-hint { color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.6; }
 .import-textarea {
   width: 100%;
   min-height: 110px;
-  padding: 10px 12px;
+  padding: var(--space-3);
   color: var(--text-primary);
   background: var(--bg-primary);
   border: 1px solid transparent;
@@ -73,8 +73,8 @@
   resize: vertical;
   box-sizing: border-box;
 }
-.import-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.settings__btn--file { cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.import-actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.settings__btn--file { cursor: pointer; display: inline-flex; gap: var(--space-1); align-items: center; }
 .settings__btn--confirm { color: #fff; background: var(--color-primary); border-color: var(--color-primary); }
 
 .import-status { font-size: var(--text-xs); color: var(--text-secondary); }
@@ -85,29 +85,28 @@
 .import-preview {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 .import-preview__head { font-weight: 600; color: var(--text-primary); font-size: var(--text-sm); }
 
 .import-npc {
-  padding: 12px;
+  padding: var(--space-3);
   background: var(--bg-primary);
   border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
 }
 .import-npc__head { font-weight: 600; color: var(--color-primary-ink); font-size: var(--text-xs); }
 
-.import-field { display: flex; flex-direction: column; gap: 4px; }
+.import-field { display: flex; flex-direction: column; gap: var(--space-1); }
 .import-field > span { color: var(--text-secondary); font-size: var(--text-xs); }
 .import-field input,
 .import-field select,
 .import-field textarea {
   width: 100%;
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-3);
   color: var(--text-primary);
   background: var(--bg-card);
   border: 1px solid transparent;
@@ -117,44 +116,44 @@
   box-sizing: border-box;
 }
 .import-field textarea { resize: vertical; }
-.import-field-row { display: flex; gap: 10px; }
+.import-field-row { display: flex; gap: var(--space-3); }
 .import-field-row .import-field { flex: 1; }
 
 /* 关于应用 */
 .settings__about {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
   color: var(--text-secondary);
   font-size: var(--text-sm);
   line-height: 1.6;
 }
 
 .settings__disclaimer {
-  margin: 12px 0 0;
-  padding-top: 10px;
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
 
 /* 案例库 · 剧本列表 */
-.case-list { display: flex; flex-direction: column; gap: 10px; }
+.case-list { display: flex; flex-direction: column; gap: var(--space-3); }
 .case-list__empty {
   color: var(--text-muted);
   font-size: var(--text-sm);
-  padding: 8px 0;
+  padding: var(--space-2) 0;
 }
 .case-list__item {
   display: flex;
   align-items: stretch;
-  gap: var(--space-sm);
-  padding: 12px;
+  gap: var(--space-2);
+  padding: var(--space-3);
   background: var(--bg-primary);
   border-radius: var(--radius-sm);
 }
-.case-list__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.case-list__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .case-list__title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   flex-wrap: wrap;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -173,13 +172,13 @@
 .case-list__meta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
 .case-chip {
-  padding: 2px 7px;
+  padding: 0 var(--space-2);
   color: var(--text-secondary);
   background: var(--bg-secondary);
   border-radius: var(--radius-full);
@@ -191,12 +190,12 @@
 .case-list__actions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-1);
   justify-content: center;
   flex-shrink: 0;
 }
 .case-list__btn {
-  padding: 6px 10px;
+  padding: var(--space-1) var(--space-3);
   color: var(--color-primary-ink);
   background: var(--color-primary-soft);
   border: 1px solid rgba(34, 95, 255, 0.2);
@@ -219,7 +218,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-lg);
+  padding: var(--space-6);
   background: var(--bg-overlay);
 }
 .settings-modal__dialog {
@@ -227,13 +226,13 @@
   max-width: 380px;
   max-height: 82vh;
   overflow-y: auto;
-  padding: var(--space-lg);
+  padding: var(--space-6);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
   text-align: left;
 }
 .settings-modal__title {
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-2);
   font-size: var(--text-lg);
   font-weight: 600;
   color: var(--text-primary);
@@ -245,13 +244,13 @@
 }
 .settings-modal__actions {
   display: flex;
-  gap: var(--space-sm);
-  margin-top: var(--space-lg);
+  gap: var(--space-2);
+  margin-top: var(--space-6);
 }
 .settings-modal__cancel,
 .settings-modal__confirm {
   flex: 1 1 0;
-  padding: 12px;
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   font-weight: 500;
   font-size: var(--text-sm);
@@ -261,55 +260,55 @@
 
 /* 查看剧本弹窗内容 */
 .case-view__summary {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
   color: var(--text-primary);
   font-size: var(--text-sm);
   line-height: 1.6;
   white-space: pre-wrap;
 }
 .case-view__meta {
-  margin-bottom: 14px;
-  padding: 10px 12px;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
   background: var(--bg-primary);
   border-radius: var(--radius-sm);
 }
 .case-view__row {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-sm);
-  padding: 3px 0;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
   font-size: var(--text-sm);
 }
 .case-view__row span { color: var(--text-muted); flex-shrink: 0; }
 .case-view__sub {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-primary);
 }
 .case-view__npc {
-  padding: 10px 12px;
-  margin-bottom: 8px;
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
   background: var(--bg-primary);
   border-radius: var(--radius-sm);
 }
 .case-view__npc:last-child { margin-bottom: 0; }
 .case-view__npc-head {
-  margin-bottom: 6px;
+  margin-bottom: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-primary-ink);
 }
 .case-view__field {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   font-size: var(--text-sm);
   line-height: 1.5;
-  padding: 1px 0;
+  padding: 0;
 }
 .case-view__field span { color: var(--text-muted); flex-shrink: 0; }
 .case-view__hint {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   color: var(--text-muted);
   font-size: var(--text-xs);
   line-height: 1.5;

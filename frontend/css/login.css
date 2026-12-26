@@ -28,7 +28,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 40px 28px 32px;
+  padding: var(--space-8) var(--space-6);
   position: relative;
   z-index: 1;
   overflow-y: auto;
@@ -39,7 +39,7 @@ body {
 
 /* 品牌区 */
 .brand {
-  margin-bottom: 32px;
+  margin-bottom: var(--space-8);
 }
 
 .brand-icon {
@@ -48,7 +48,7 @@ body {
   justify-content: center;
   width: 48px;
   height: 48px;
-  margin-bottom: 18px;
+  margin-bottom: var(--space-4);
   background: var(--bg-card);
   border-radius: 14px;
 }
@@ -60,7 +60,7 @@ body {
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
   color: var(--text-primary);
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .brand-sub {
@@ -73,14 +73,14 @@ body {
 /* 表单主体 */
 .glass-card {
   position: relative;
-  padding: 24px 20px 22px;
+  padding: var(--space-4);
   background: var(--bg-card);
   border-radius: var(--radius-lg);
 }
 
 /* 表单字段 */
 .field {
-  margin-bottom: 18px;
+  margin-bottom: var(--space-4);
   position: relative;
 }
 
@@ -90,7 +90,7 @@ body {
   font-weight: 500;
   color: var(--text-secondary);
   letter-spacing: 0.02em;
-  margin-bottom: 7px;
+  margin-bottom: var(--space-2);
 }
 
 .field-input-wrap {
@@ -114,7 +114,7 @@ body {
   border: none;
   outline: none;
   background: transparent;
-  padding: 13px 14px;
+  padding: var(--space-3) var(--space-4);
   font-family: var(--font-sans);
   font-size: var(--text-md);
   color: var(--text-primary);
@@ -140,7 +140,7 @@ body {
   transition: color 0.18s;
   flex-shrink: 0;
   padding: 0;
-  margin-right: 4px;
+  margin-right: var(--space-1);
 }
 
 .toggle-pw:active,
@@ -160,12 +160,12 @@ body {
   color: var(--color-primary-ink);
   letter-spacing: 0.01em;
   cursor: pointer;
-  padding: 2px 0;
+  padding: var(--space-1) 0;
 }
 
 .field-aside:active { color: var(--blue-10); }
 
-.field--with-aside { margin-bottom: 34px; }
+.field--with-aside { margin-bottom: var(--space-8); }
 
 /* 登录按钮 */
 .btn-login {
@@ -206,8 +206,8 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 18px;
-  gap: 12px;
+  margin-top: var(--space-4);
+  gap: var(--space-3);
 }
 
 .helper-link {
@@ -221,7 +221,7 @@ body {
   background: none;
   border: none;
   font-family: var(--font-sans);
-  padding: 2px 0;
+  padding: var(--space-1) 0;
   line-height: 1.5;
 }
 
@@ -236,7 +236,7 @@ body {
 /* 底部版本信息 */
 .footer-note {
   text-align: center;
-  margin-top: 28px;
+  margin-top: var(--space-6);
   font-size: var(--text-2xs);
   color: var(--text-muted);
   letter-spacing: 0.04em;
@@ -259,7 +259,7 @@ body {
 
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   .login-wrap {
-    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
   }
 }
 
@@ -272,11 +272,11 @@ body {
 
 /* 矮屏（小手机 / 横屏）：收紧纵向留白，避免要滚动才能看到按钮 */
 @media (max-height: 660px) {
-  .login-wrap { padding-top: 24px; }
-  .brand { margin-bottom: 20px; }
-  .brand-icon { margin-bottom: 12px; width: 42px; height: 42px; }
+  .login-wrap { padding-top: var(--space-6); }
+  .brand { margin-bottom: var(--space-4); }
+  .brand-icon { margin-bottom: var(--space-2); width: 44px; height: 44px; }
   .brand-title { font-size: var(--text-xl); }
-  .field { margin-bottom: 14px; }
-  .glass-card { padding: 18px 16px 16px; }
-  .footer-note { margin-top: 18px; }
+  .field { margin-bottom: var(--space-3); }
+  .glass-card { padding: var(--space-4); }
+  .footer-note { margin-top: var(--space-4); }
 }

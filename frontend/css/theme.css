@@ -113,12 +113,21 @@
   --shadow-md: none;
   --shadow-glow: none;
 
-  /* ---------- 间距（4pt 网格） ---------- */
-  --space-xs: 4px;
-  --space-sm: 8px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 32px;
+  /* ---------- 间距：4 的倍数，六档，从外到内层层递减 ----------
+     页面边距 24 → 卡片间距/卡片内边距 16 → 子区块 12 → 同组标题↔说明 8 → 图文 4
+     只允许用这六档，禁止再写 5/7/10/14/18 这种散值。
+     （旧名 xs/sm/md/lg/xl 保留为别名，别改页面里的引用） */
+  --space-1: 4px;   /* 图文间距 / 行内间隙 */
+  --space-2: 8px;   /* 同组：标题↔说明 */
+  --space-3: 12px;  /* 子区块之间（卡内的小组） */
+  --space-4: 16px;  /* 卡片间距 / 卡片内边距 / 组与组 */
+  --space-6: 24px;  /* 页面左右边距 */
+  --space-8: 32px;  /* 页面上下呼吸 */
+  --space-xs: var(--space-1);
+  --space-sm: var(--space-2);
+  --space-md: var(--space-4);
+  --space-lg: var(--space-6);
+  --space-xl: var(--space-8);
 
   /* ---------- 圆角 ---------- */
   --radius-sm: 10px;
