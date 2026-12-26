@@ -34,6 +34,7 @@
   justify-content: center;
   gap: 7px;
   padding: 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: var(--text-sm);
@@ -44,7 +45,7 @@
 .admin-tab.is-active {
   color: var(--color-primary-ink);
   background: var(--bg-card);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-subtle);
 }
 
 .admin-tab__count {
@@ -146,7 +147,6 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
   text-align: left;
 }
 
@@ -166,12 +166,12 @@
 }
 
 /* 头像底色只用蓝/青/金/绿家族，不再出现紫与粉 */
-.avatar--0 { background: linear-gradient(135deg, #1953F4, #3D7AFF); }
-.avatar--1 { background: linear-gradient(135deg, #0B7A8A, #22A3B5); }
-.avatar--2 { background: linear-gradient(135deg, #0B7A46, #2FA36B); }
-.avatar--3 { background: linear-gradient(135deg, #A85200, #D98324); }
-.avatar--4 { background: linear-gradient(135deg, #1646C9, #5C86F5); }
-.avatar--5 { background: linear-gradient(135deg, #3F6D8C, #6DA2C4); }
+.avatar--0 { background: #225FFF; }
+.avatar--1 { background: #0B7A8A; }
+.avatar--2 { background: #0B7A46; }
+.avatar--3 { background: #A85200; }
+.avatar--4 { background: #1646C9; }
+.avatar--5 { background: #4A7396; }
 
 .user-card__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .user-card__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }

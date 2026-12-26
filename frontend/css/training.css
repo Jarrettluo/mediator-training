@@ -6,15 +6,17 @@
   height: 100%;
   max-width: 480px;
   margin: 0 auto;
-  --role-500: var(--consumer-500);
-  --role-100: var(--consumer-100);
-  --role-700: var(--consumer-700);
+  /* 对话页只用一支强调色：电光蓝。角色靠头像/名字区分，不再给每个角色上色，
+     页面上的彩色来源只剩「我」的气泡、主按钮、未读角标、以及危险操作。 */
+  --role-500: var(--color-primary);
+  --role-100: var(--color-primary-soft);
+  --role-700: var(--color-primary-ink);
 }
 
 .training-app[data-role="operator"] {
-  --role-500: var(--operator-500);
-  --role-100: var(--operator-100);
-  --role-700: var(--operator-700);
+  --role-500: var(--color-primary);
+  --role-100: var(--color-primary-soft);
+  --role-700: var(--color-primary-ink);
 }
 
 /* --- 顶栏 --- */
@@ -39,10 +41,10 @@
   padding: 6px 14px;
   border-radius: var(--radius-full);
   background: var(--bg-card);
-  color: var(--danger);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   font-size: var(--text-sm);
   font-weight: 500;
-  box-shadow: var(--shadow-sm);
 }
 
 /* --- 切换条 --- */
@@ -61,7 +63,7 @@
   padding: var(--space-sm) 10px;
   border-radius: var(--radius-md);
   background: var(--bg-card);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-subtle);
   text-align: left;
   transition: background 0.22s, color 0.22s;
   min-width: 0;
@@ -111,7 +113,7 @@
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
-  background: var(--active-glow);
+  background: var(--color-primary);
 }
 .switcher__badge {
   position: absolute;
@@ -121,7 +123,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: var(--radius-full);
-  background: var(--danger);
+  background: var(--color-primary);
   color: #fff;
   font-size: var(--text-2xs);
   font-weight: 500;
@@ -131,7 +133,7 @@
 
 .switcher__tab--active {
   background: var(--role-100);
-  box-shadow: inset 0 0 0 2px var(--role-500);
+  border-color: var(--role-500);
 }
 .switcher__tab--active .switcher__name { color: var(--role-700); }
 .switcher__tab--active .switcher__dot { display: block; animation: breathe 1.8s ease-in-out infinite; }
@@ -197,34 +199,32 @@
   to { opacity: 1; transform: none; }
 }
 
-/* AI 角色：白底左对齐（照原型 2026-09-27 稿：白底 + 1px 浅描边 + 轻投影，无角色色条） */
+/* AI 角色：白底 + 1px 描边，左对齐（扁平，无投影） */
 .bubble--consumer,
 .bubble--operator {
   align-self: flex-start;
   background: var(--bg-card);
-  color: var(--ink-900);
-  border: 1px solid var(--ink-100);
-  box-shadow: 0 1px 2px rgba(15, 19, 25, 0.04);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
   border-bottom-left-radius: 6px;
 }
 
-/* 调解员：深色右对齐 */
+/* 调解员：电光蓝气泡，右对齐 —— 全页唯一的高饱和色块，一眼找到「我说的」 */
 .bubble--mediator {
   align-self: flex-end;
   /* 补回被 .chat__list 负外边距抵消掉的 16px 右侧留白，与左缘对称。 */
   margin-right: var(--space-md);
-  background: var(--ink-900);
+  background: var(--color-primary);
   color: #fff;
-  box-shadow: 0 1px 2px rgba(15, 19, 25, 0.04);
   border-bottom-right-radius: 6px;
 }
 
 .bubble--placeholder,
 .bubble--streaming {
-  color: var(--ink-400);
+  color: var(--text-muted);
   font-style: italic;
 }
-.bubble--streaming { font-style: normal; color: var(--ink-900); }
+.bubble--streaming { font-style: normal; color: var(--text-primary); }
 
 /* --- 底部 --- */
 .mic-bar {
@@ -254,17 +254,17 @@
   gap: var(--space-sm);
   padding: 14px;
   border-radius: var(--radius-full);
+  border: 1px solid transparent;
   background: var(--role-500);
   color: #fff;
   font-weight: 600;
-  box-shadow: var(--shadow-md);
-  transition: background 0.22s;
+  transition: background 0.22s, color 0.22s;
 }
 .mic-bar__label { font-size: var(--text-md); }
 .mic-bar--paused .mic-bar__row {
   background: var(--bg-secondary);
-  color: var(--text-muted);
-  box-shadow: none;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
 }
 .mic-bar__waves { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
 .mic-bar__waves i {
@@ -291,7 +291,6 @@
   place-items: center;
   padding: var(--space-lg);
   background: var(--bg-overlay);
-  backdrop-filter: blur(4px);
 }
 .modal__dialog {
   width: 100%;
@@ -299,7 +298,7 @@
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-subtle);
   animation: bubble-in 0.2s ease-out;
   text-align: center;
 }
@@ -331,7 +330,7 @@
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-subtle);
   text-align: center;
 }
 .permission-overlay__content h3 { font-size: var(--text-lg); }
@@ -378,7 +377,6 @@
   font-size: var(--text-md);
   font-weight: 600;
   text-decoration: none;
-  box-shadow: var(--shadow-sm);
   transition: background 0.18s, transform 0.12s;
 }
 .session-missing__home:hover { background: var(--color-primary-bright); }

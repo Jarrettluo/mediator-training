@@ -15,7 +15,6 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
 }
 
 .settings__group h3 {
@@ -228,7 +227,6 @@
   justify-content: center;
   padding: var(--space-lg);
   background: var(--bg-overlay);
-  backdrop-filter: blur(4px);
 }
 .settings-modal__dialog {
   width: 100%;
@@ -238,7 +236,7 @@
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
-  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border-subtle);
   text-align: left;
 }
 .settings-modal__title {

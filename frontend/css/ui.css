@@ -37,7 +37,7 @@ a,
 
 /* 键盘焦点环统一（鼠标/触摸点按不显示） */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 1px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -94,9 +94,8 @@ input[type="search"]::-webkit-search-cancel-button {
   max-width: calc(100vw - 40px);
   padding: 11px 18px 11px 14px;
   color: #FFFFFF;
-  background: rgba(15, 19, 25, 0.94);
+  background: var(--gray-12);
   border-radius: var(--radius-full);
-  box-shadow: var(--shadow-md);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.35;
@@ -137,8 +136,6 @@ input[type="search"]::-webkit-search-cancel-button {
   justify-content: center;
   padding: 24px;
   background: var(--bg-overlay);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   animation: dialog-fade 0.18s ease both;
 }
 
@@ -146,8 +143,8 @@ input[type="search"]::-webkit-search-cancel-button {
   width: min(340px, 100%);
   padding: 24px 22px 18px;
   background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
   text-align: center;
   animation: dialog-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -360,7 +357,6 @@ input[type="search"]::-webkit-search-cancel-button {
 .field--error .field-input-wrap {
   background: #FFFFFF;
   border-color: var(--color-mic);
-  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.12);
   animation: field-shake 0.32s ease;
 }
 

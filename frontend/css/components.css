@@ -9,11 +9,8 @@
   justify-content: space-between;
   gap: var(--space-md);
   padding: 12px var(--space-md);
-  background: rgba(246, 251, 255, 0.72);
+  background: var(--bg-primary);
   border-bottom: 1px solid var(--border-subtle);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: 0 6px 18px rgba(15, 19, 25, 0.05);
 }
 
 .top-bar__title,
@@ -40,7 +37,6 @@
   background: #FFFFFF;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  box-shadow: var(--shadow-sm);
 }
 
 .brand__eyebrow {
@@ -129,7 +125,7 @@
 .loading__spinner {
   width: 24px;
   height: 24px;
-  border: 2px solid var(--gray-3);
+  border: 1px solid var(--gray-3);
   border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 800ms linear infinite;

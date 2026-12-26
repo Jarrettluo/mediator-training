@@ -26,7 +26,6 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
   transition: 180ms ease;
   overflow: hidden; /* 让右缘评分条贴合卡片圆角 */
 }
@@ -34,7 +33,6 @@
 .history-item:hover {
   border-color: rgba(34, 95, 255, 0.32);
   transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
 }
 
 .history-item__body {
@@ -133,7 +131,6 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
 }
 
 .history-detail__header { margin-bottom: 12px; }
@@ -325,7 +322,6 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
 }
 
 .review-card__head {

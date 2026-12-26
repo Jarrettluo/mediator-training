@@ -3,12 +3,12 @@
   <desc id="desc">王女士的插画头像</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ccfbf1"/>
-      <stop offset="1" stop-color="#a7f3d0"/>
+      <stop offset="0" stop-color="#DCF3F7"/>
+      <stop offset="1" stop-color="#C4EAF1"/>
     </linearGradient>
     <linearGradient id="shirt" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#14b8a6"/>
-      <stop offset="1" stop-color="#0f766e"/>
+      <stop offset="0" stop-color="#0B7A8A"/>
+      <stop offset="1" stop-color="#07606C"/>
     </linearGradient>
   </defs>
   <rect width="256" height="256" rx="128" fill="url(#bg)"/>

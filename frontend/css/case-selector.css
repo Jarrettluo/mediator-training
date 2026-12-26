@@ -14,27 +14,14 @@
   padding: 26px 22px;
   margin-bottom: 30px;
   color: var(--text-on-primary);
-  background: linear-gradient(135deg, #1953F4 0%, #3D7AFF 100%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--color-primary);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-}
-
-.home-hero::after {
-  content: "";
-  position: absolute;
-  width: 200px;
-  height: 200px;
-  right: -90px;
-  top: -110px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
 }
 
 .home-hero__eyebrow {
   position: relative;
   z-index: 1;
-  color: #E4EEFF;
+  color: #EFF5FF;
   font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: var(--tracking-caps);
@@ -56,7 +43,7 @@
   z-index: 1;
   max-width: 360px;
   margin-top: 12px;
-  color: #EFF5FF;
+  color: #F3F8FF;
   font-size: var(--text-sm);
   line-height: 1.7;
 }
@@ -75,14 +62,12 @@
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
   transition: 180ms ease;
 }
 
 .case-card:hover {
   border-color: rgba(34, 95, 255, 0.34);
   transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
 }
 
 .case-card:active { transform: translateY(0); }

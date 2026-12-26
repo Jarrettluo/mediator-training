@@ -107,10 +107,10 @@
   --text-on-primary: #FFFFFF;
   --text-placeholder: #98A2B0;
 
-  /* ---------- 阴影 ---------- */
-  --shadow-sm: 0 2px 10px rgba(15, 19, 25, 0.05);
-  --shadow-md: 0 12px 30px rgba(15, 19, 25, 0.09);
-  --shadow-glow: 0 10px 24px rgba(34, 95, 255, 0.24);
+  /* ---------- 阴影：扁平体系，一律无阴影（保留 token 名防止外部引用炸掉） ---------- */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-glow: none;
 
   /* ---------- 间距（4pt 网格） ---------- */
   --space-xs: 4px;
@@ -240,10 +240,7 @@ body {
   min-height: 100vh;
   margin: 0 auto;
   position: relative;
-  background:
-    radial-gradient(110% 42% at 100% 0%, rgba(34, 95, 255, 0.06), transparent 60%),
-    radial-gradient(80% 30% at 0% 0%, rgba(92, 216, 255, 0.08), transparent 55%),
-    var(--bg-primary);
+  background: var(--bg-primary);
 }
 
 #app {
@@ -266,8 +263,8 @@ button {
 
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 3px;
+  outline: 1px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 ::selection {
