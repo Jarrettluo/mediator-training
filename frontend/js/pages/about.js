@@ -1,11 +1,11 @@
 // 关于软件页 —— 公开页（未登录也能从登录页进来查看）。
 // 内容：功能 / 原理 / 使用 / 开源地址 / 关于作者。
-import { icon, brandMark } from "../icons.js?v=v0.0.21-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.21-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.22-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.22-20261226";
 
 const $app = document.getElementById("app");
 
-const GITHUB_URL = "https://github.com/Jarrettluo/trainning";
+const GITHUB_URL = "https://github.com/Jarrettluo/mediator-training";
 const AUTHOR_URL = "https://vibecoding.nav4agents.com/about/";
 
 function bulletList(items) {
@@ -84,7 +84,7 @@ function render() {
         ${linkRow({
           href: GITHUB_URL,
           iconName: "workflow",
-          title: "GitHub · Jarrettluo/trainning",
+          title: "GitHub · Jarrettluo/mediator-training",
           sub: "项目源码（私有仓库，需授权访问）",
         })}
       </section>

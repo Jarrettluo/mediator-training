@@ -8,7 +8,7 @@
 
 **消费纠纷调解技能训练 · AI 实时语音角色扮演 · 四维智能评分**
 
-[![Version](https://img.shields.io/badge/version-v0.0.21-225FFF?style=flat-square)](https://github.com/Jarrettluo/trainning)
+[![Version](https://img.shields.io/badge/version-v0.0.22-225FFF?style=flat-square)](https://github.com/Jarrettluo/mediator-training)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.10%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PWA](https://img.shields.io/badge/PWA-可安装到手机-225FFF?style=flat-square)](#-手机安装)
 [![Tests](https://img.shields.io/badge/tests-175%20backend%20%2B%2077%20frontend-0B7A46?style=flat-square)](#-开发)
@@ -134,8 +134,8 @@
 ### 1. 安装
 
 ```bash
-git clone https://github.com/Jarrettluo/trainning.git
-cd trainning
+git clone https://github.com/Jarrettluo/mediator-training.git
+cd mediator-training
 
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -212,7 +212,7 @@ PYTHONPATH=.. python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ## 🗂 项目结构
 
 ```
-trainning/
+mediator-training/
 ├── backend/                    # FastAPI 后端
 │   ├── main.py                 #   路由：鉴权 / 会话 / WS / 案例 / 历史 / 用户
 │   ├── npc_session.py          #   每个会话的 NPC 编排（双 WS、切换、门控）
