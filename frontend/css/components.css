@@ -115,29 +115,6 @@
   font-size: var(--text-xs);
 }
 
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 112px;
-  z-index: 100;
-  max-width: calc(100vw - 32px);
-  padding: 10px 16px;
-  color: var(--text-on-primary);
-  background: rgba(15, 19, 25, 0.94);
-  border-radius: var(--radius-full);
-  box-shadow: var(--shadow-md);
-  font-size: var(--text-sm);
-  transform: translateX(-50%);
-  animation: fadeInOut 2s ease-in-out forwards;
-  pointer-events: none;
-}
-
-@keyframes fadeInOut {
-  0% { opacity: 0; transform: translate(-50%, 10px); }
-  20%, 80% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, -10px); }
-}
-
 .loading {
   min-height: 180px;
   display: flex;

@@ -1,8 +1,9 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.7-20261226";
-import { icon } from "../icons.js?v=v0.0.7-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.7-20261226";
+import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.8-20261226";
+import { icon } from "../icons.js?v=v0.0.8-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.8-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.8-20261226";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.8-20261226";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
@@ -43,7 +44,7 @@ function renderShell(user) {
       </section>
       <section class="settings__group">
         <h3>案例库 · 剧本列表</h3>
-        <div class="case-list" id="case-list">加载中…</div>
+        <div class="case-list" id="case-list">${skeletonCards(2)}</div>
       </section>
       ` : ""}
       <section class="settings__group">
@@ -159,7 +160,12 @@ async function renderCaseList() {
   try {
     const cases = await listCases();
     if (!cases.length) {
-      el.innerHTML = '<div class="case-list__empty">暂无剧本</div>';
+      el.innerHTML = `
+        <div class="empty">
+          <div class="empty__icon">${icon("folder-open", { size: 22 })}</div>
+          <div class="empty__title">还没有剧本</div>
+          <div class="empty__hint">把一份消费纠纷剧情粘贴到上面，AI 会解析成结构化案例</div>
+        </div>`;
       return;
     }
     el.innerHTML = cases.map(caseItem).join("");
@@ -168,7 +174,15 @@ async function renderCaseList() {
     el.querySelectorAll('[data-action="delete"]').forEach((btn) =>
       btn.addEventListener("click", () => openDeleteConfirm(btn.dataset.caseId, btn.dataset.title)));
   } catch (err) {
-    el.innerHTML = '<div class="case-list__empty">加载失败，请刷新重试</div>';
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty__icon">${icon("triangle-alert", { size: 22 })}</div>
+        <div class="empty__title">剧本列表加载失败</div>
+        <div class="empty__hint">${escapeHtml(err.message || "请检查网络后重试")}</div>
+        <button class="empty__action" id="retry-cases" type="button">${icon("rotate-ccw")}<span>重试</span></button>
+      </div>`;
+    const retry = document.getElementById("retry-cases");
+    if (retry) retry.addEventListener("click", () => renderCaseList());
   }
 }
 
@@ -264,17 +278,22 @@ async function doDelete(caseId) {
 }
 
 async function clearCache() {
-  if (!confirm("清空所有本地缓存？")) return;
+  const ok = await confirmDialog({
+    title: "清除本地缓存？",
+    bodyHtml: "会清掉离线资源并注销后台服务，然后刷新页面重新拉取最新版本。",
+    confirmLabel: "清除并刷新",
+  });
+  if (!ok) return;
   if ("caches" in window) {
     const keys = await caches.keys();
-    await Promise.all(keys.map(key => caches.delete(key)));
+    await Promise.all(keys.map((key) => caches.delete(key)));
   }
   if ("serviceWorker" in navigator) {
     const registrations = await navigator.serviceWorker.getRegistrations();
-    await Promise.all(registrations.map(registration => registration.unregister()));
+    await Promise.all(registrations.map((registration) => registration.unregister()));
   }
-  alert("缓存已清空，请刷新页面。");
-  location.reload();
+  toast("缓存已清空，正在刷新", { kind: "ok", duration: 1200 });
+  setTimeout(() => location.reload(), 500);
 }
 
 // ---------- 案例库导入 ----------
@@ -305,7 +324,7 @@ async function doParse() {
     return;
   }
   const btn = document.getElementById("import-parse");
-  btn.disabled = true;
+  setBusy(btn, true, "解析中");
   setStatus("解析中…（可能需数十秒）", "loading");
   try {
     const result = await parseCase(text);
@@ -316,7 +335,7 @@ async function doParse() {
     renderPreview(result.data);
     setStatus("解析成功，请核对并编辑，然后确认入库", "ok");
   } finally {
-    btn.disabled = false;
+    setBusy(btn, false);
   }
 }
 
@@ -376,7 +395,7 @@ function hidePreview() {
 
 async function doConfirm(originalNpcs) {
   const btn = document.getElementById("preview-confirm");
-  btn.disabled = true;
+  setBusy(btn, true, "入库中");
   try {
     const npcs = originalNpcs.map((npc) => {
       const block = document.querySelector(`.import-npc[data-npc-id="${npc.npc_id}"]`);
@@ -407,10 +426,12 @@ async function doConfirm(originalNpcs) {
       return;
     }
     setStatus(`入库成功，case_id：${result.data.case_id}`, "ok");
+    toast("剧本已入库", { kind: "ok" });
     hidePreview();
     document.getElementById("import-text").value = "";
+    renderCaseList();
   } finally {
-    btn.disabled = false;
+    setBusy(btn, false);
   }
 }
 

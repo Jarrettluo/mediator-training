@@ -1,8 +1,9 @@
-import { listHistory, clearHistory } from "../api.js?v=v0.0.7-20261226";
-import { icon } from "../icons.js?v=v0.0.7-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
-import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.7-20261226";
-import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.7-20261226";
+import { listHistory, clearHistory } from "../api.js?v=v0.0.8-20261226";
+import { icon } from "../icons.js?v=v0.0.8-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.8-20261226";
+import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.8-20261226";
+import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.8-20261226";
+import { toast, confirmDialog, skeletonCards } from "../ui.js?v=v0.0.8-20261226";
 
 const $app = document.getElementById("app");
 
@@ -23,7 +24,7 @@ function renderShell() {
         <span class="section-heading__count" id="history-count"></span>
       </div>
       <div class="history-list" id="list">
-        <div class="loading"><div class="loading__spinner"></div><span>加载中...</span></div>
+        ${skeletonCards(3)}
       </div>
     </main>
   `;
@@ -67,11 +68,22 @@ function clearButtonHtml() {
     </button>`;
 }
 
+/** 空态：给一个回首页开练的入口，而不是留一行「暂无记录」让人发呆。 */
+function emptyHtml() {
+  return `
+    <div class="empty">
+      <div class="empty__icon">${icon("history", { size: 22 })}</div>
+      <div class="empty__title">还没有训练记录</div>
+      <div class="empty__hint">完成一次调解训练后，对话与 AI 评分会保存在这里</div>
+      <a class="empty__action" href="./index.html">${icon("home")}<span>去选案例</span></a>
+    </div>`;
+}
+
 function render(items) {
   const $list = document.getElementById("list");
   document.getElementById("history-count").textContent = `${items.length} 条记录`;
   if (items.length === 0) {
-    $list.innerHTML = '<div class="loading">暂无训练记录</div>';
+    $list.innerHTML = emptyHtml();
     return;
   }
   $list.innerHTML = items.map(historyCardHtml).join("") + clearButtonHtml();
@@ -80,12 +92,19 @@ function render(items) {
 }
 
 async function onClearHistory() {
-  if (!window.confirm("确定清空所有历史记录？此操作不可恢复。")) return;
+  const ok = await confirmDialog({
+    title: "清空历史记录？",
+    bodyHtml: "全部训练记录与 AI 评分将被删除，<b>无法恢复</b>。",
+    confirmLabel: "清空",
+    danger: true,
+  });
+  if (!ok) return;
   try {
     await clearHistory();
     render([]);
+    toast("已清空历史记录", { kind: "ok" });
   } catch (err) {
-    window.alert(err.message);
+    toast(err.message || "清空失败，请重试", { kind: "error" });
   }
 }
 
@@ -97,7 +116,15 @@ async function init() {
     const items = await listHistory();
     render(items);
   } catch (err) {
-    document.getElementById("list").innerHTML = `<div class="loading" style="color:#fca5a5;">${escapeHtml(err.message)}</div>`;
+    document.getElementById("list").innerHTML = `
+      <div class="empty">
+        <div class="empty__icon">${icon("triangle-alert", { size: 22 })}</div>
+        <div class="empty__title">加载失败</div>
+        <div class="empty__hint">${escapeHtml(err.message || "请检查网络后重试")}</div>
+        <button class="empty__action" id="retry-load" type="button">${icon("rotate-ccw")}<span>重试</span></button>
+      </div>`;
+    const retry = document.getElementById("retry-load");
+    if (retry) retry.addEventListener("click", () => init());
   }
 }
 

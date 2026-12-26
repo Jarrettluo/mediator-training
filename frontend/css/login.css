@@ -5,6 +5,7 @@
 
 html,
 body {
+  --toast-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
   height: 100%;
   background: var(--bg-primary);
   color: var(--text-primary);
@@ -265,34 +266,6 @@ body {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
-}
-
-/* 轻提示 */
-.toast {
-  position: fixed;
-  bottom: 44px;
-  left: 50%;
-  transform: translateX(-50%) translateY(14px);
-  background: var(--gray-12);
-  color: #FFFFFF;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  padding: 11px 20px;
-  border-radius: var(--radius-full);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.24s, transform 0.24s cubic-bezier(0.22, 0.8, 0.3, 1);
-  z-index: 200;
-  white-space: nowrap;
-  max-width: calc(100vw - 48px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
 }
 
 @supports (padding-bottom: env(safe-area-inset-bottom)) {

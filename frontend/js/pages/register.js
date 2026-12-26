@@ -1,7 +1,8 @@
 // 注册页逻辑：表单校验 → POST /api/auth/register → 成功自动登录跳转 index.html
-import { register } from "../api.js?v=v0.0.7-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.7-20261226";
-import { brandMark, setIcon } from "../icons.js?v=v0.0.7-20261226";
+import { register } from "../api.js?v=v0.0.8-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.8-20261226";
+import { brandMark, setIcon } from "../icons.js?v=v0.0.8-20261226";
+import { toast, setBusy } from "../ui.js?v=v0.0.8-20261226";
 
 document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
 
@@ -9,15 +10,34 @@ document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用�
 document.getElementById("brandIcon").innerHTML = brandMark({ size: 32 });
 
 const $ = (id) => document.getElementById(id);
-const $toast = $("toast");
-let toastTimer = null;
 
-function showToast(msg, duration = 2400) {
-  $toast.textContent = msg;
-  $toast.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $toast.classList.remove("show"), duration);
+/* ---------- 行内校验反馈 ---------- */
+
+function fieldError(inputId, message) {
+  const input = $(inputId);
+  const field = input.closest(".field");
+  field.classList.add("field--error");
+  let hint = field.querySelector(".field-error");
+  if (!hint) {
+    hint = document.createElement("div");
+    hint.className = "field-error";
+    field.appendChild(hint);
+  }
+  hint.textContent = message;
+  input.focus();
 }
+
+function clearFieldError(inputId) {
+  const field = $(inputId).closest(".field");
+  if (!field.classList.contains("field--error")) return;
+  field.classList.remove("field--error");
+  const hint = field.querySelector(".field-error");
+  if (hint) hint.remove();
+}
+
+["phone", "password"].forEach((id) => {
+  $(id).addEventListener("input", () => clearFieldError(id));
+});
 
 function setPwVisible(visible) {
   $("password").type = visible ? "text" : "password";
@@ -40,36 +60,38 @@ $("phone").addEventListener("input", (e) => {
   if (e.target.value !== digits) e.target.value = digits;
 });
 
+let submitting = false;
+
 async function doRegister() {
+  if (submitting) return;
   const phone = $("phone").value.trim();
   const nickname = $("nickname").value.trim();
   const password = $("password").value;
 
   if (!/^1\d{10}$/.test(phone)) {
-    showToast("请输入正确的 11 位手机号");
-    $("phone").focus();
+    fieldError("phone", "手机号应为 11 位");
     return;
   }
   if (password.length < 6) {
-    showToast("密码至少 6 位");
-    $("password").focus();
+    fieldError("password", "密码至少 6 位");
     return;
   }
 
+  submitting = true;
   const btn = $("btnRegister");
-  btn.disabled = true;
-  btn.textContent = "注册中…";
+  setBusy(btn, true, "注册中…");
   const res = await register(phone, password, nickname);
-  btn.disabled = false;
-  btn.textContent = "注册并登录";
+  setBusy(btn, false);
+  submitting = false;
 
   if (res.ok) {
-    showToast("✓ 注册成功，进入训练系统", 1200);
-    setTimeout(() => { window.location.href = "./index.html"; }, 600);
+    toast("注册成功", { kind: "ok", duration: 1200 });
+    setTimeout(() => { window.location.href = "./index.html"; }, 500);
   } else if (res.status === 409) {
-    showToast("该手机号已注册，请直接登录");
+    fieldError("phone", "该手机号已注册");
+    toast("该手机号已注册，请直接登录", { kind: "error" });
   } else {
-    showToast(res.detail || "注册失败，请稍后再试");
+    toast(res.detail || "注册失败，请稍后再试", { kind: "error" });
   }
 }
 

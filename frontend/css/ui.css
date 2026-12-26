@@ -1,0 +1,385 @@
+/* 交互层 —— toast / 确认弹窗 / 骨架屏 / 空态 / 加载态 / 按压反馈
+   所有页面最后加载（在 icons.css / theme.css / 页面自己的 css 之后）。
+   只放「交互行为」的样式，不放版面；版面仍归各页 css。 */
+
+/* ============ 1. 按压反馈 & 触摸细节 ============ */
+
+/* 按钮/链接都要有即时手感：按下缩一点（各组件自己的 transition 会接管动画） */
+button { transition: transform 110ms ease; }
+a { transition: transform 110ms ease; }
+
+button,
+a,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.top-bar__btn:active { transform: scale(0.95); }
+.admin-tab:active { transform: scale(0.97); }
+.filter-chip:active { transform: scale(0.95); }
+.case-card:active { transform: scale(0.985); }
+.history-item:active { transform: scale(0.985); }
+.user-card:active { transform: scale(0.99); }
+.history-clear:active { transform: scale(0.98); }
+.settings__btn:active { transform: scale(0.95); }
+.case-list__btn:active { transform: scale(0.94); }
+.ud-btn:active { transform: scale(0.96); }
+.ud-back:active { transform: scale(0.94); }
+.modal__cancel:active,
+.modal__confirm:active,
+.settings-modal__cancel:active,
+.settings-modal__confirm:active { transform: scale(0.97); }
+.history-detail__back:active { transform: translateX(-2px); }
+.switcher__tab:active { transform: scale(0.985); }
+.topbar__exit:active { transform: scale(0.95); }
+
+/* 键盘焦点环统一（鼠标/触摸点按不显示） */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* 登录/注册的输入框自带「整条包裹框」的聚焦环，不要再叠一层 outline（会变双层蓝框） */
+.field-input:focus-visible,
+.field-input:focus {
+  outline: none;
+}
+
+/* 搜索框不要浏览器自带的清除按钮（统一用组件自己的交互） */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* 底部安全区：各页主容器统一让出 iPhone 手势条 */
+.home-content,
+.history-page,
+.settings,
+.admin,
+.user-detail,
+.history-detail {
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 内部滚动条不占位、不显眼 */
+.history-page,
+.home-content,
+.settings,
+.admin,
+.user-detail,
+.chat__list,
+.admin-filters {
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.history-page::-webkit-scrollbar,
+.home-content::-webkit-scrollbar,
+.settings::-webkit-scrollbar,
+.admin::-webkit-scrollbar,
+.user-detail::-webkit-scrollbar,
+.chat__list::-webkit-scrollbar { width: 0; height: 0; }
+
+/* ============ 2. Toast ============ */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--toast-bottom, calc(104px + env(safe-area-inset-bottom, 0px)));
+  z-index: 300;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 40px);
+  padding: 11px 18px 11px 14px;
+  color: #FFFFFF;
+  background: rgba(15, 19, 25, 0.94);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  animation: none; /* 压掉 components.css 里旧的 fadeInOut，改由 .show 走 transition */
+  opacity: 0;
+  transform: translate(-50%, 14px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 0.8, 0.3, 1);
+  white-space: nowrap;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.toast__icon {
+  flex: 0 0 auto;
+  color: var(--color-spark);
+}
+.toast--ok .toast__icon { color: #7EE2B8; }
+.toast--error .toast__icon { color: #FFB3AC; }
+
+.toast__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============ 3. 确认弹窗（替代 window.confirm / alert） ============ */
+
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg-overlay);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: dialog-fade 0.18s ease both;
+}
+
+.dialog {
+  width: min(340px, 100%);
+  padding: 24px 22px 18px;
+  background: var(--bg-card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+  animation: dialog-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dialog__icon {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: 14px;
+}
+
+.dialog--danger .dialog__icon {
+  color: var(--color-mic);
+  background: var(--color-mic-soft);
+}
+
+.dialog__title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dialog__body {
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+}
+
+.dialog__body b,
+.dialog__body strong { color: var(--text-primary); font-weight: 600; }
+
+.dialog__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.dialog__btn {
+  flex: 1 1 0;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: transform 110ms ease, background 160ms ease, opacity 160ms ease;
+}
+
+.dialog__btn:active { transform: scale(0.97); }
+
+.dialog__btn--cancel {
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+}
+
+.dialog__btn--confirm {
+  color: #FFFFFF;
+  background: var(--color-primary);
+}
+.dialog--danger .dialog__btn--confirm { background: var(--color-mic); }
+
+.dialog__btn:disabled { opacity: 0.6; }
+
+@keyframes dialog-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ============ 4. 按钮加载态 ============ */
+
+.is-busy {
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* 卡片级加载（创建训练/删除中） */
+.case-card { position: relative; }
+.case-card.is-loading {
+  pointer-events: none;
+  opacity: 0.62;
+}
+.case-card.is-loading::after,
+.history-item.is-loading::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid var(--color-primary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  background: var(--bg-card);
+  animation: spin 0.7s linear infinite;
+}
+
+/* ============ 5. 骨架屏 ============ */
+
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--gray-2) 25%, var(--gray-1) 37%, var(--gray-2) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+}
+
+.skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.skel-card .skeleton:nth-child(1) { width: 58%; height: 15px; }
+.skel-card .skeleton:nth-child(2) { width: 96%; }
+.skel-card .skeleton:nth-child(3) { width: 72%; }
+.skel-card .skeleton:nth-child(4) { width: 34%; height: 22px; border-radius: 6px; margin-top: 2px; }
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: 0 0; }
+}
+
+/* ============ 6. 空态 ============ */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 44px 24px;
+  text-align: center;
+}
+
+.empty__icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  border-radius: 16px;
+}
+
+.empty__title {
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+.empty__hint {
+  max-width: 260px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.empty__action {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 18px;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: transform 110ms ease, background 160ms ease;
+}
+.empty__action:active { transform: scale(0.96); background: var(--blue-10); }
+
+/* ============ 7. 表单行内错误（登录/注册） ============ */
+
+.field-error {
+  margin-top: 7px;
+  color: var(--color-mic);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.field--error .field-input-wrap {
+  background: #FFFFFF;
+  border-color: var(--color-mic);
+  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.12);
+  animation: field-shake 0.32s ease;
+}
+
+@keyframes field-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  60% { transform: translateX(3px); }
+}
+
+/* ============ 8. 动效偏好 ============ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton { animation: none !important; background: var(--gray-2); }
+}

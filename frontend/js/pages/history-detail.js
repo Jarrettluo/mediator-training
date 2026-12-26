@@ -1,8 +1,9 @@
-import { getHistory } from "../api.js?v=v0.0.7-20261226";
-import { icon } from "../icons.js?v=v0.0.7-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
-import { clampScore, reviewBadge } from "../score.js?v=v0.0.7-20261226";
-import { formatUtcTimestamp } from "../time.js?v=v0.0.7-20261226";
+import { getHistory } from "../api.js?v=v0.0.8-20261226";
+import { icon } from "../icons.js?v=v0.0.8-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.8-20261226";
+import { clampScore, reviewBadge } from "../score.js?v=v0.0.8-20261226";
+import { formatUtcTimestamp } from "../time.js?v=v0.0.8-20261226";
+import { skeletonCards } from "../ui.js?v=v0.0.8-20261226";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -120,7 +121,7 @@ function renderMain(detail) {
     <main class="history-detail">
       <a class="history-detail__back" href="./history.html">${icon("arrow-left")}<span>返回历史列表</span></a>
       ${renderCaseHeader(detail)}
-      ${renderReviewCard(detail.review)}
+      <div id="review-host">${renderReviewCard(detail.review)}</div>
       ${renderTranscript(detail)}
     </main>`;
 }
@@ -140,26 +141,52 @@ function scheduleReviewPoll() {
         scheduleReviewPoll();
         return;
       }
-      $app.innerHTML = `${renderHeader()}${renderMain(detail)}`;
+      // 只换评审卡：整页重渲染会丢滚动位置、还闪一下
+      const host = document.getElementById("review-host");
+      if (host) host.innerHTML = renderReviewCard(detail.review);
+      else $app.innerHTML = `${renderHeader()}${renderMain(detail)}`;
     } catch (err) {
       // 轮询失败静默忽略,页面保留「评分中」文案
     }
   }, POLL_MS);
 }
 
+function renderLoading() {
+  return `
+    <main class="history-detail">
+      ${skeletonCards(3)}
+    </main>`;
+}
+
+function renderProblem(title, hint, withRetry = false) {
+  return `
+    <main class="history-detail">
+      <div class="empty">
+        <div class="empty__icon">${icon("triangle-alert", { size: 22 })}</div>
+        <div class="empty__title">${escapeHtml(title)}</div>
+        <div class="empty__hint">${escapeHtml(hint)}</div>
+        ${withRetry ? `<button class="empty__action" id="retry-detail" type="button">${icon("rotate-ccw")}<span>重试</span></button>` : ""}
+      </div>
+      <a class="history-detail__back" href="./history.html">${icon("arrow-left")}<span>返回历史列表</span></a>
+    </main>`;
+}
+
 async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
   if (!sessionId) {
-    $app.innerHTML = `${renderHeader()}<div class="loading">缺少 session_id</div>`;
+    $app.innerHTML = `${renderHeader()}${renderProblem("缺少训练记录编号", "链接里没有 session_id，请从历史列表重新进入")}`;
     return;
   }
+  $app.innerHTML = `${renderHeader()}${renderLoading()}`;
   try {
     const detail = await getHistory(sessionId);
     $app.innerHTML = `${renderHeader()}${renderMain(detail)}`;
     if (detail.review?.status === "pending") scheduleReviewPoll();
   } catch (err) {
-    $app.innerHTML = `${renderHeader()}<div class="loading" style="color:#fca5a5;">${escapeHtml(err.message)}</div>`;
+    $app.innerHTML = `${renderHeader()}${renderProblem("加载失败", err.message || "请检查网络后重试", true)}`;
+    const retry = document.getElementById("retry-detail");
+    if (retry) retry.addEventListener("click", () => init());
   }
 }
 

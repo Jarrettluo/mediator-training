@@ -1,9 +1,9 @@
 // 管理中心：两个标签页 —— 用户管理 + 案例历史。
 // 用户列表/详情动作走 /api/users*；案例历史走 /api/history（支持按用户过滤 + 排序）。
 // 渲染工具集中 ../users.js，与用户详情页共用同一套卡片样式。
-import { listUsers, listHistory } from "../api.js?v=v0.0.7-20261226";
-import { icon } from "../icons.js?v=v0.0.7-20261226";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.7-20261226";
+import { listUsers, listHistory } from "../api.js?v=v0.0.8-20261226";
+import { icon } from "../icons.js?v=v0.0.8-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.8-20261226";
 import {
   escapeHtml,
   maskPhone,
@@ -11,7 +11,8 @@ import {
   avatarIndex,
   relTime,
   historyCardHtml,
-} from "../users.js?v=v0.0.7-20261226";
+} from "../users.js?v=v0.0.8-20261226";
+import { skeletonCards } from "../ui.js?v=v0.0.8-20261226";
 
 const $app = document.getElementById("app");
 
@@ -66,7 +67,7 @@ function viewUsersHtml() {
         ${chipHtml("disabled", "已禁用")}
       </div>
     </div>
-    <div class="user-list" id="user-list"></div>
+    <div class="user-list" id="user-list">${skeletonCards(3)}</div>
   `;
 }
 
@@ -88,7 +89,7 @@ function viewHistoryHtml() {
         </select>
       </div>
     </div>
-    <div class="history-list" id="history-list"></div>
+    <div class="history-list" id="history-list">${skeletonCards(2)}</div>
   `;
 }
 
@@ -157,7 +158,25 @@ function renderUserList() {
     );
   }
   if (!list.length) {
-    el.innerHTML = '<div class="user-list__empty">未找到匹配的用户</div>';
+    const hasQuery = !!(state.userQuery || state.userFilter !== "all");
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty__icon">${icon("search", { size: 22 })}</div>
+        <div class="empty__title">${hasQuery ? "没有匹配的用户" : "还没有用户"}</div>
+        <div class="empty__hint">${hasQuery ? "换个手机号或昵称再试，或清掉筛选条件" : "新注册的账号会出现在这里"}</div>
+        ${hasQuery ? '<button class="empty__action" id="clear-user-filter" type="button">清空筛选</button>' : ""}
+      </div>`;
+    const clear = document.getElementById("clear-user-filter");
+    if (clear) clear.addEventListener("click", () => {
+      state.userQuery = "";
+      state.userFilter = "all";
+      const input = document.getElementById("user-search");
+      if (input) input.value = "";
+      document.querySelectorAll(".filter-chip").forEach((x) =>
+        x.classList.toggle("is-active", x.dataset.filter === "all")
+      );
+      renderUserList();
+    });
     return;
   }
   el.innerHTML = list.map(userCardHtml).join("");
@@ -183,7 +202,12 @@ function renderHistoryList() {
   const el = document.getElementById("history-list");
   const items = state.history;
   if (!items.length) {
-    el.innerHTML = '<div class="user-list__empty">暂无案例记录</div>';
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty__icon">${icon("history", { size: 22 })}</div>
+        <div class="empty__title">暂无案例记录</div>
+        <div class="empty__hint">${state.historyUser === "all" ? "还没有人完成过训练" : "该用户还没有完成过训练"}</div>
+      </div>`;
     return;
   }
   const labelByUid = new Map(state.users.map((u) => [u.uid, userLabelOf(u)]));
@@ -200,7 +224,15 @@ async function loadHistory() {
     document.getElementById("tab-history-count").textContent = state.history.length;
     renderHistoryList();
   } catch (err) {
-    el.innerHTML = '<div class="user-list__empty">加载失败，请刷新重试</div>';
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty__icon">${icon("triangle-alert", { size: 22 })}</div>
+        <div class="empty__title">案例历史加载失败</div>
+        <div class="empty__hint">${escapeHtml(err.message || "请检查网络后重试")}</div>
+        <button class="empty__action" id="retry-history" type="button">${icon("rotate-ccw")}<span>重试</span></button>
+      </div>`;
+    const retry = document.getElementById("retry-history");
+    if (retry) retry.addEventListener("click", () => loadHistory());
   }
 }
 
@@ -261,7 +293,15 @@ async function init() {
     renderUserList();
     renderHistoryFilterOptions();
   } catch (err) {
-    document.getElementById("user-list").innerHTML = '<div class="user-list__empty">加载失败，请刷新重试</div>';
+    document.getElementById("user-list").innerHTML = `
+      <div class="empty">
+        <div class="empty__icon">${icon("triangle-alert", { size: 22 })}</div>
+        <div class="empty__title">用户列表加载失败</div>
+        <div class="empty__hint">${escapeHtml(err.message || "请检查网络后重试")}</div>
+        <button class="empty__action" id="retry-users" type="button">${icon("rotate-ccw")}<span>重试</span></button>
+      </div>`;
+    const retry = document.getElementById("retry-users");
+    if (retry) retry.addEventListener("click", () => init());
   }
   await loadHistory();
 }

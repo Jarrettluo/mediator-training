@@ -1,7 +1,8 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.7-20261226";
-import { icon, brandMark } from "../icons.js?v=v0.0.7-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.8-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.8-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.8-20261226";
+import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.8-20261226";
 
 const $app = document.getElementById("app");
 
@@ -34,7 +35,7 @@ function renderShell() {
         <span class="section-heading__count" id="case-count"></span>
       </div>
       <div class="case-list" id="case-list">
-        <div class="loading"><div class="loading__spinner"></div><span>加载案例...</span></div>
+        ${skeletonCards(2)}
       </div>
     </main>
   `;
@@ -65,6 +66,34 @@ function escapeHtml(s) {
   }[c]));
 }
 
+function errorHtml(message) {
+  return `
+    <div class="empty">
+      <div class="empty__icon">${icon("triangle-alert", { size: 22 })}</div>
+      <div class="empty__title">案例加载失败</div>
+      <div class="empty__hint">${escapeHtml(message || "请检查网络后重试")}</div>
+      <button class="empty__action" id="retry-load" type="button">${icon("rotate-ccw")}<span>重试</span></button>
+    </div>`;
+}
+
+/* 进入训练：整卡转圈（不是整页白屏），失败回滚并说明原因 */
+$app.addEventListener("click", async (e) => {
+  const card = e.target.closest && e.target.closest(".case-card");
+  if (!card) return;
+  e.preventDefault();
+  if (card.classList.contains("is-loading")) return;
+
+  const caseId = card.dataset.caseId;
+  setCardBusy(card, true);
+  try {
+    const { session_id } = await createSession(caseId);
+    window.location.href = `./session.html?session_id=${encodeURIComponent(session_id)}`;
+  } catch (err) {
+    setCardBusy(card, false);
+    toast(err.message || "创建训练失败，请重试", { kind: "error" });
+  }
+});
+
 async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
@@ -74,31 +103,19 @@ async function init() {
     const $list = document.getElementById("case-list");
     document.getElementById("case-count").textContent = `${cases.length} 个可用案例`;
     if (cases.length === 0) {
-      $list.innerHTML = '<div class="loading">暂无可用案例</div>';
+      $list.innerHTML = `
+        <div class="empty">
+          <div class="empty__icon">${icon("folder-open", { size: 22 })}</div>
+          <div class="empty__title">还没有可用案例</div>
+          <div class="empty__hint">请管理员在设置页导入剧本后再开始训练</div>
+        </div>`;
       return;
     }
     $list.innerHTML = cases.map(renderCase).join("");
-
-    $list.addEventListener("click", async (e) => {
-      const card = e.target.closest(".case-card");
-      if (!card) return;
-      e.preventDefault();
-      const caseId = card.dataset.caseId;
-      card.style.opacity = "0.6";
-      card.style.pointerEvents = "none";
-      try {
-        const { session_id } = await createSession(caseId);
-        window.location.href = `./session.html?session_id=${encodeURIComponent(session_id)}`;
-      } catch (err) {
-        alert("创建训练失败：" + err.message);
-        card.style.opacity = "1";
-        card.style.pointerEvents = "auto";
-      }
-    });
   } catch (err) {
-    document.getElementById("case-list").innerHTML = `
-      <div class="loading" style="color: #fca5a5;">加载失败：${escapeHtml(err.message)}</div>
-    `;
+    document.getElementById("case-list").innerHTML = errorHtml(err.message);
+    const retry = document.getElementById("retry-load");
+    if (retry) retry.addEventListener("click", () => init());
   }
 }
 

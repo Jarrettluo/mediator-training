@@ -1,12 +1,13 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.7-20261226";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.7-20261226";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.7-20261226";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.7-20261226";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.7-20261226";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.7-20261226";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.7-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
+import { TrainingWS } from "../ws.js?v=v0.0.8-20261226";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.8-20261226";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.8-20261226";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.8-20261226";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.8-20261226";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.8-20261226";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.8-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.8-20261226";
+import { toast } from "../ui.js?v=v0.0.8-20261226";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -55,14 +56,6 @@ const ts = () => `+${((Date.now() - _t0) / 1000).toFixed(2)}s`;
 const debugLog = (msg) => console.log(`[FE ${ts()}] ${msg}`);
 
 const speakName = (npc) => npc.role_label || npc.name || npc.display_name || npc.npc_id;
-
-function showToast(msg) {
-  const $toast = document.createElement("div");
-  $toast.className = "toast";
-  $toast.textContent = msg;
-  document.body.appendChild($toast);
-  setTimeout(() => $toast.remove(), 2000);
-}
 
 // ============ 结束/断线/收尾 ============
 
@@ -283,7 +276,7 @@ function bindWSHandlers() {
 
   ws.on("error", () => {
     // 连接中断（含 session not found / 网络断开）：终端态，引导回首页。
-    showToast("连接已中断，正在返回首页");
+    toast("连接已中断，正在返回首页", { kind: "error" });
     capture.setPaused(true);
     player.setMuted(true);
     if (disconnectTimer) clearTimeout(disconnectTimer);
@@ -294,7 +287,7 @@ function bindWSHandlers() {
   });
 
   ws.on("npc_error", (msg) => {
-    showToast(`连接中断：${msg.message || "语音服务"}，训练即将结束`);
+    toast(`连接中断：${msg.message || "语音服务"}，训练即将结束`, { kind: "error" });
     // 立即冻结上传/播放，避免断线后继续往上游喂音频（1.2s 后收尾,定时器可被 teardown 清理）
     capture.setPaused(true);
     player.setMuted(true);

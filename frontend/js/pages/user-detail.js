@@ -1,10 +1,11 @@
 // 用户详情页：由 admin 用户列表跳入，?uid= 指定用户。
 // 数据来自 GET /api/users/{uid}；改角色/禁用走 PATCH /api/users/{uid}。
 // 案例历史卡片与渲染工具复用 ../users.js，与管理页/admin 保持一致。
-import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.7-20261226";
-import { icon } from "../icons.js?v=v0.0.7-20261226";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.7-20261226";
-import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.7-20261226";
+import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.8-20261226";
+import { icon } from "../icons.js?v=v0.0.8-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.8-20261226";
+import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.8-20261226";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.8-20261226";
 
 const $app = document.getElementById("app");
 
@@ -12,14 +13,6 @@ const uid = new URLSearchParams(window.location.search).get("uid");
 
 let me = null;
 let u = null;
-
-function toast(msg) {
-  const t = document.createElement("div");
-  t.className = "toast";
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 2100);
-}
 
 function displayName(user) {
   return user.nickname || maskPhone(user.phone);
@@ -37,7 +30,11 @@ function render() {
   const histories = u.history || [];
   const historyHtml = histories.length
     ? histories.map((i) => historyCardHtml(i)).join("")
-    : '<div class="user-list__empty">暂无案例记录</div>';
+    : `<div class="empty">
+         <div class="empty__icon">${icon("history", { size: 22 })}</div>
+         <div class="empty__title">还没有案例记录</div>
+         <div class="empty__hint">${escapeHtml(displayName(u))} 还没有完成过训练</div>
+       </div>`;
 
   $app.innerHTML = `
     <div class="top-bar">
@@ -85,12 +82,28 @@ function render() {
   `;
 
   if (!isSelf) {
-    document.getElementById("act-role").addEventListener("click", () => doPatch({
-      role: u.role === "admin" ? "mediator" : "admin",
-    }));
-    document.getElementById("act-status").addEventListener("click", () => doPatch({
-      status: u.status === "disabled" ? "active" : "disabled",
-    }));
+    document.getElementById("act-role").addEventListener("click", async () => {
+      const toAdmin = u.role !== "admin";
+      const ok = await confirmDialog({
+        title: toAdmin ? "设为管理员？" : "降为调解员？",
+        bodyHtml: `<b>${escapeHtml(displayName(u))}</b> 将${toAdmin ? "获得管理中心与案例库的权限" : "失去管理中心与案例库的权限"}。`,
+        confirmLabel: toAdmin ? "设为管理员" : "降为调解员",
+        danger: !toAdmin,
+      });
+      if (ok) doPatch({ role: toAdmin ? "admin" : "mediator" });
+    });
+    document.getElementById("act-status").addEventListener("click", async () => {
+      const enabling = u.status === "disabled";
+      const ok = await confirmDialog({
+        title: enabling ? "启用账号？" : "禁用账号？",
+        bodyHtml: enabling
+          ? `<b>${escapeHtml(displayName(u))}</b> 将恢复登录与训练。`
+          : `<b>${escapeHtml(displayName(u))}</b> 将立即无法登录，已有记录保留。`,
+        confirmLabel: enabling ? "启用" : "禁用",
+        danger: !enabling,
+      });
+      if (ok) doPatch({ status: enabling ? "active" : "disabled" });
+    });
     document.getElementById("act-reset-pw").addEventListener("click", openResetPw);
   }
 }
@@ -116,13 +129,13 @@ function openResetPw() {
 
   const submit = async () => {
     const pw = input.value.trim();
-    if (pw.length < 6) { toast("密码至少 6 位"); return; }
-    okBtn.disabled = true;
+    if (pw.length < 6) { toast("密码至少 6 位", { kind: "error" }); return; }
+    setBusy(okBtn, true, "重置中");
     const res = await resetPassword(u.uid, pw);
-    okBtn.disabled = false;
-    if (!res.ok) { toast(res.detail || "重置失败，请重试"); return; }
+    setBusy(okBtn, false);
+    if (!res.ok) { toast(res.detail || "重置失败，请重试", { kind: "error" }); return; }
     overlay.remove();
-    toast("密码已重置");
+    toast("密码已重置", { kind: "ok" });
   };
   okBtn.addEventListener("click", submit);
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
@@ -130,16 +143,38 @@ function openResetPw() {
 }
 
 async function doPatch(patch) {
-  const res = await patchUser(u.uid, patch);
-  if (!res.ok) {
-    toast(res.detail || "操作失败，请重试");
-    return;
+  const buttons = [...document.querySelectorAll(".profile-actions .ud-btn")];
+  buttons.forEach((b) => { b.disabled = true; b.classList.add("is-busy"); });
+  try {
+    const res = await patchUser(u.uid, patch);
+    if (!res.ok) {
+      toast(res.detail || "操作失败，请重试", { kind: "error" });
+      buttons.forEach((b) => { b.disabled = false; b.classList.remove("is-busy"); });
+      return;
+    }
+    toast("已更新", { kind: "ok" });
+    await load();
+  } catch (err) {
+    toast(err.message || "网络错误，请重试", { kind: "error" });
+    buttons.forEach((b) => { b.disabled = false; b.classList.remove("is-busy"); });
   }
-  toast("已更新");
-  await load();
+}
+
+function renderTopBar() {
+  return `
+    <div class="top-bar">
+      <div class="top-bar__title">
+        <a class="ud-back" href="./admin.html" aria-label="返回用户管理">${icon("arrow-left")}</a>
+        ${icon("user", { size: 20 })}<span>用户详情</span>
+      </div>
+      <div class="top-bar__actions">
+        <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理">${icon("users")}<span>用户管理</span></a>
+      </div>
+    </div>`;
 }
 
 async function load() {
+  $app.innerHTML = `${renderTopBar()}<main class="user-detail">${skeletonCards(2)}</main>`;
   try {
     u = await getUser(uid);
   } catch (err) {
@@ -150,7 +185,14 @@ async function load() {
           <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理">${icon("users")}<span>用户管理</span></a>
         </div>
       </div>
-      <main class="user-detail"><div class="user-list__empty">用户不存在或已删除</div></main>
+      <main class="user-detail">
+        <div class="empty">
+          <div class="empty__icon">${icon("user", { size: 22 })}</div>
+          <div class="empty__title">用户不存在或已删除</div>
+          <div class="empty__hint">该账号可能已被清理，返回用户管理查看其他人</div>
+          <a class="empty__action" href="./admin.html">${icon("users")}<span>回到用户管理</span></a>
+        </div>
+      </main>
     `;
     return;
   }
