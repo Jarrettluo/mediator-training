@@ -1,8 +1,8 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.12-20261226";
-import { icon, brandMark } from "../icons.js?v=v0.0.12-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.12-20261226";
-import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.12-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.13-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.13-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.13-20261226";
+import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.13-20261226";
 
 const $app = document.getElementById("app");
 
@@ -17,8 +17,10 @@ function renderShell() {
         </div>
       </div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./history.html" aria-label="训练历史">${icon("history")}<span>历史</span></a>
-        <a class="top-bar__btn" href="./settings.html" aria-label="系统设置">${icon("settings")}<span>设置</span></a>
+        <div class="top-bar__pill">
+          <a class="top-bar__icon-btn" href="./history.html" aria-label="训练历史">${icon("history", { size: 22 })}</a>
+          <a class="top-bar__icon-btn" href="./settings.html" aria-label="系统设置">${icon("settings", { size: 22 })}</a>
+        </div>
       </div>
     </div>
     <main class="home-content">

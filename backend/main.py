@@ -901,3 +901,7 @@ if FRONTEND_DIR.is_dir():
     @app.get("/user-detail.html")
     async def user_detail_page(request: Request):
         return _admin_page(request, "user-detail.html")
+
+    @app.get("/case-detail.html")
+    async def case_detail_page(request: Request):
+        return _admin_page(request, "case-detail.html")

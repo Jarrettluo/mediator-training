@@ -81,6 +81,38 @@
   background: var(--gray-2);
 }
 
+/* 首页右上角：两个大图标合住在一个胶囊里（共享两侧半圆） */
+.top-bar__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  background: var(--bg-card);
+  border-radius: var(--radius-full);
+}
+
+.top-bar__icon-btn {
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  background: transparent;
+  border-radius: var(--radius-full);
+  text-decoration: none;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.top-bar__icon-btn:hover {
+  color: var(--text-primary);
+  background: var(--gray-2);
+}
+
+.top-bar__icon-btn:active {
+  background: var(--bg-secondary);
+}
+
 .section-heading {
   display: flex;
   align-items: flex-end;

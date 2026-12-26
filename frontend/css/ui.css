@@ -17,6 +17,9 @@ a,
 }
 
 .top-bar__btn:active { transform: scale(0.95); }
+.top-bar__icon-btn:active { transform: scale(0.94); }
+.case-list__item:active { transform: scale(0.99); }
+.cd-danger:active { transform: scale(0.98); }
 .admin-tab:active { transform: scale(0.97); }
 .filter-chip:active { transform: scale(0.95); }
 .case-card:active { transform: scale(0.985); }
@@ -24,13 +27,10 @@ a,
 .user-card:active { transform: scale(0.99); }
 .history-clear:active { transform: scale(0.98); }
 .settings__btn:active { transform: scale(0.95); }
-.case-list__btn:active { transform: scale(0.94); }
 .ud-btn:active { transform: scale(0.96); }
 .ud-back:active { transform: scale(0.94); }
 .modal__cancel:active,
 .modal__confirm:active,
-.settings-modal__cancel:active,
-.settings-modal__confirm:active { transform: scale(0.97); }
 .history-detail__back:active { transform: translateX(-2px); }
 .switcher__tab:active { transform: scale(0.985); }
 .topbar__exit:active { transform: scale(0.95); }

@@ -123,6 +123,14 @@ brandMark({ size: 32 });                              // 品牌标志（= speech
 
 - **顶栏**：`min-height 68px`，`rgba(246,251,255,.72)` + `backdrop-filter: blur(24px) saturate(180%)`，
   下边框 `--border-subtle`；标题字重 500（不是 700）。
+- **首页右上角**：`.top-bar__pill` 白底全圆角胶囊（4px 内边距）里放两个 40×40 的
+  `.top-bar__icon-btn`（Kubai 22px，无文字，aria-label 给无障碍）——两个图标共享一条
+  胶囊外壳，不再各占一个带字按钮。其他页的 `.top-bar__btn`（图标+文字）保持不变。
+- **案例列表项**：设置页「剧本列表」整张 `.case-list__item` 是可点的 `<a>`（`.case-list__chevron`
+  只在右侧做提示），点进 `case-detail.html?case_id=`；列表不再放删除按钮。
+- **剧本详情页**：顶栏「← + 剧本详情 + 首页」，正文白卡（标题/摘要/六项 meta/双方角色卡），
+  删除是 `.cd-danger` 整宽 48px 红柔底按钮，钉在页面最底部（`margin-top:auto`），点它走
+  `confirmDialog` **两次**（第一次说明删什么，第二次「不可恢复」+ 永久删除）。
 - **卡片**：白底 + 1px `--border-subtle` + `--shadow-sm`；hover 边框变 `rgba(34,95,255,.32)`，
   上移 1–2px；active 回位。
 - **主按钮**：`#225FFF` 填充，白字，50px 高，`--shadow-glow`；按下 `#1953F4` + 下移 1px。

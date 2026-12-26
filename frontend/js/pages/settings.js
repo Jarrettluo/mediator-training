@@ -1,9 +1,9 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.12-20261226";
-import { icon } from "../icons.js?v=v0.0.12-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.12-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.12-20261226";
-import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.12-20261226";
+import { logout, parseCase, createCase, listCases, health } from "../api.js?v=v0.0.13-20261226";
+import { icon } from "../icons.js?v=v0.0.13-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.13-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.13-20261226";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.13-20261226";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
@@ -136,8 +136,9 @@ function caseItem(c) {
   const tagsHtml = (c.tags || []).length
     ? `<span class="case-chip">${escapeHtml(c.tags.join(" · "))}</span>`
     : "";
+  // 整张卡都是热区（原来只有右下角「查看」那个小按钮能点）→ 跳独立详情页
   return `
-    <div class="case-list__item">
+    <a class="case-list__item" href="./case-detail.html?case_id=${escapeAttr(encodeURIComponent(c.case_id))}">
       <div class="case-list__main">
         <div class="case-list__title">${escapeHtml(c.title)}${badge}</div>
         <div class="case-list__summary">${escapeHtml(c.summary)}</div>
@@ -147,11 +148,8 @@ function caseItem(c) {
           ${tagsHtml}
         </div>
       </div>
-      <div class="case-list__actions">
-        <button class="case-list__btn" data-action="view" data-case-id="${escapeAttr(c.case_id)}" type="button">查看</button>
-        <button class="case-list__btn case-list__btn--danger" data-action="delete" data-case-id="${escapeAttr(c.case_id)}" data-title="${escapeAttr(c.title)}" type="button">删除</button>
-      </div>
-    </div>`;
+      <span class="case-list__chevron" aria-hidden="true">${icon("chevron-right", { size: 18 })}</span>
+    </a>`;
 }
 
 async function renderCaseList() {
@@ -169,10 +167,6 @@ async function renderCaseList() {
       return;
     }
     el.innerHTML = cases.map(caseItem).join("");
-    el.querySelectorAll('[data-action="view"]').forEach((btn) =>
-      btn.addEventListener("click", () => openView(btn.dataset.caseId)));
-    el.querySelectorAll('[data-action="delete"]').forEach((btn) =>
-      btn.addEventListener("click", () => openDeleteConfirm(btn.dataset.caseId, btn.dataset.title)));
   } catch (err) {
     el.innerHTML = `
       <div class="empty">
@@ -183,97 +177,6 @@ async function renderCaseList() {
       </div>`;
     const retry = document.getElementById("retry-cases");
     if (retry) retry.addEventListener("click", () => renderCaseList());
-  }
-}
-
-// ---------- 弹窗(设置页内复用) ----------
-
-function makeModal({ title, bodyHtml, actions }) {
-  const overlay = document.createElement("div");
-  overlay.className = "settings-modal";
-  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
-
-  const dialog = document.createElement("div");
-  dialog.className = "settings-modal__dialog";
-
-  const head = document.createElement("h3");
-  head.className = "settings-modal__title";
-  head.textContent = title;
-
-  const body = document.createElement("div");
-  body.className = "settings-modal__body";
-  body.innerHTML = bodyHtml;
-
-  const act = document.createElement("div");
-  act.className = "settings-modal__actions";
-  for (const a of actions) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = a.kind === "confirm" ? "settings-modal__confirm" : "settings-modal__cancel";
-    btn.textContent = a.label;
-    btn.addEventListener("click", () => {
-      overlay.remove();
-      if (typeof a.onClick === "function") a.onClick();
-    });
-    act.appendChild(btn);
-  }
-
-  dialog.append(head, body, act);
-  overlay.appendChild(dialog);
-  document.body.appendChild(overlay);
-}
-
-async function openView(caseId) {
-  let detail;
-  try {
-    detail = await getCase(caseId);
-  } catch (err) {
-    makeModal({ title: "加载失败", bodyHtml: "<p>无法读取剧本详情。</p>", actions: [{ label: "关闭", kind: "cancel" }] });
-    return;
-  }
-  const isSeed = detail.source === "seed";
-  const npcBlocks = (detail.npcs || []).map((n) => `
-    <div class="case-view__npc">
-      <div class="case-view__npc-head">${escapeHtml(n.role_label || n.npc_id)} · ${escapeHtml(n.name)}</div>
-      <div class="case-view__field"><span>初始诉求</span>${escapeHtml(n.initial_demand || "—")}</div>
-      <div class="case-view__field"><span>硬底线</span>${escapeHtml(n.bottom_line || "—")}</div>
-    </div>`).join("");
-  const meta = `
-    <div class="case-view__row"><span>难度</span>${escapeHtml(detail.difficulty_label)}</div>
-    <div class="case-view__row"><span>预计时长</span>${detail.estimated_minutes} 分钟</div>
-    <div class="case-view__row"><span>标签</span>${(detail.tags || []).length ? escapeHtml(detail.tags.join("、")) : "—"}</div>
-    <div class="case-view__row"><span>来源</span>${isSeed ? "内置剧本" : "上传"}</div>
-    <div class="case-view__row"><span>上传人</span>${escapeHtml(detail.uploaded_by || (isSeed ? "内置" : "—"))}</div>
-    <div class="case-view__row"><span>更新时间</span>${formatDate(detail.updated_at)}</div>`;
-  makeModal({
-    title: detail.title,
-    bodyHtml: `
-      <p class="case-view__summary">${escapeHtml(detail.summary)}</p>
-      <div class="case-view__meta">${meta}</div>
-      <h4 class="case-view__sub">双方角色</h4>
-      ${npcBlocks}`,
-    actions: [{ label: "关闭", kind: "cancel" }],
-  });
-}
-
-function openDeleteConfirm(caseId, title) {
-  makeModal({
-    title: "删除剧本？",
-    bodyHtml: `<p>确定删除「<strong>${escapeHtml(title)}</strong>」吗？删除后不可恢复。</p>
-      <p class="case-view__hint">内置剧本会在下次服务重启时自动重新导入。</p>`,
-    actions: [
-      { label: "取消", kind: "cancel" },
-      { label: "删除", kind: "confirm", onClick: () => doDelete(caseId) },
-    ],
-  });
-}
-
-async function doDelete(caseId) {
-  try {
-    await deleteCase(caseId);
-    await renderCaseList();
-  } catch (err) {
-    makeModal({ title: "删除失败", bodyHtml: "<p>无法删除该剧本，请稍后再试。</p>", actions: [{ label: "关闭", kind: "cancel" }] });
   }
 }
 
@@ -440,6 +343,14 @@ async function init() {
   if (!user) return;
   $app.innerHTML = renderShell(user);
   await checkHealth();
+  // 从剧本详情页删完跳回来：提示一句，然后清掉标记
+  try {
+    const deleted = sessionStorage.getItem("cd-deleted");
+    if (deleted !== null) {
+      sessionStorage.removeItem("cd-deleted");
+      toast(deleted ? `已删除「${deleted}」` : "剧本已删除", { kind: "ok" });
+    }
+  } catch (_) { /* 隐私模式 */ }
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("logout-btn").addEventListener("click", async () => {
     await logout();

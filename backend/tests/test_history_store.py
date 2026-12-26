@@ -9,11 +9,12 @@ from backend.config import settings
 @pytest.fixture(autouse=True)
 def setup_db(tmp_path, monkeypatch):
     db_path = str(tmp_path / "test.db")
+    orig = settings.sqlite_path  # 原本指向 conftest 设的临时库；不能写死 "./data/mediation.db"（会打中开发库）
     settings.sqlite_path = db_path
     reset_db()
     init_db()
     yield
-    settings.sqlite_path = "./data/mediation.db"
+    settings.sqlite_path = orig
 
 
 def test_freeze_writes_history():

@@ -1,0 +1,166 @@
+/* 剧本详情页 —— 从设置页剧本列表整卡点进来。
+   版面沿用「灰底 + 白卡 + 无描边」的极简体系；删除区单独放最底部。 */
+
+.case-detail {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.case-detail::-webkit-scrollbar { width: 0; height: 0; }
+
+/* 顶栏返回箭头（与 user-detail 的 .ud-back 同款） */
+.cd-back {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border-radius: 11px;
+  text-decoration: none;
+}
+.cd-back:active { opacity: 0.7; }
+
+/* 信息卡 */
+.cd-head {
+  padding: var(--space-4);
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+}
+
+.cd-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.cd-summary {
+  margin: 0 0 var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.cd-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+.cd-meta dt { color: var(--text-muted); }
+.cd-meta dd { margin: 0; color: var(--text-primary); word-break: break-all; }
+
+.cd-section-title {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* 双方角色 */
+.cd-npcs { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.cd-npc {
+  padding: var(--space-4);
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+}
+
+.cd-npc__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.cd-npc__avatar {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border-radius: 50%;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.cd-npc__avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.cd-npc__who { min-width: 0; }
+.cd-npc__name { font-size: var(--text-md); font-weight: 600; color: var(--text-primary); }
+.cd-npc__role { margin-top: var(--space-1); color: var(--text-muted); font-size: var(--text-xs); }
+
+.cd-npc__fields { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.cd-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+.cd-field__label { color: var(--text-muted); font-size: var(--text-xs); }
+
+/* 删除区：整页最底下，和正文留出足够距离，避免误触 */
+.cd-danger-zone {
+  margin-top: auto;
+  padding-top: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cd-danger {
+  width: 100%;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-mic);
+  background: var(--color-mic-soft);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: transform 110ms ease, background 160ms ease;
+}
+.cd-danger:active { transform: scale(0.98); }
+.cd-danger:disabled { opacity: 0.6; }
+
+.cd-danger-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.cd-dialog-hint { margin-top: var(--space-2); color: var(--text-muted); font-size: var(--text-xs); }

@@ -9,13 +9,14 @@ from backend.config import settings
 def setup_db(tmp_path, monkeypatch):
     """每个测试前重置 DB (直接修改 settings 而非 reload 模块)"""
     db_path = str(tmp_path / "test.db")
+    orig = settings.sqlite_path  # 原本指向 conftest 设的临时库；不能写死 "./data/mediation.db"（会打中开发库）
     # 直接覆盖 settings 实例的 sqlite_path
     settings.sqlite_path = db_path
     reset_db()
     init_db()
     yield
     # 恢复 (settings 是单例, 不恢复会污染其他测试)
-    settings.sqlite_path = "./data/mediation.db"
+    settings.sqlite_path = orig
 
 
 def make_entry(round_num, role, text, npc_id=None):
