@@ -1,8 +1,8 @@
 // 登录页逻辑：表单校验 → POST /api/auth/login → 成功跳首页
-import { login } from "../api.js?v=v0.0.17-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.17-20261226";
-import { brandMark, setIcon } from "../icons.js?v=v0.0.17-20261226";
-import { toast, setBusy } from "../ui.js?v=v0.0.17-20261226";
+import { login } from "../api.js?v=v0.0.18-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.18-20261226";
+import { brandMark, setIcon } from "../icons.js?v=v0.0.18-20261226";
+import { toast, setBusy } from "../ui.js?v=v0.0.18-20261226";
 
 // 版本页脚(单一来源 version.js,避免与设置页漂移)；「关于软件」链接就在同一行右侧
 document.getElementById("footerVer").textContent = APP_VERSION;

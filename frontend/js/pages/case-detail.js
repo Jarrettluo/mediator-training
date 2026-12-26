@@ -1,10 +1,10 @@
 // 剧本详情页 —— 从设置页「剧本列表」点整卡进入（?case_id=）。
 // 原来的「查看」是弹窗，热区只有那个小按钮；现在整张卡都是热区、跳独立页面。
 // 删除不放在列表里（容易误触），挪到本页最底部，并且要点两次确认才真的删。
-import { getCase, deleteCase } from "../api.js?v=v0.0.17-20261226";
-import { icon } from "../icons.js?v=v0.0.17-20261226";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.17-20261226";
-import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.17-20261226";
+import { getCase, deleteCase } from "../api.js?v=v0.0.18-20261226";
+import { icon } from "../icons.js?v=v0.0.18-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.18-20261226";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.18-20261226";
 
 const $app = document.getElementById("app");
 const caseId = new URLSearchParams(window.location.search).get("case_id");
