@@ -1,8 +1,8 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.20-20261226";
-import { icon, brandMark } from "../icons.js?v=v0.0.20-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.20-20261226";
-import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.20-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.21-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.21-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.21-20261226";
+import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.21-20261226";
 
 const $app = document.getElementById("app");
 
@@ -108,6 +108,20 @@ $app.addEventListener("click", async (e) => {
     setCardBusy(card, false);
     toast(err.message || "创建训练失败，请重试", { kind: "error" });
   }
+});
+
+/* ⚠️ iOS Safari「返回」会把首页从 bfcache 里整页还原 —— 还原的就是点卡片那一刻的 DOM，
+   卡片上的 .is-loading（转圈）还在，于是回来一直转圈。
+   离开前先摘掉，还原后再兜一次；顺带 intervals 里再加一层兜底超时。 */
+function clearBusyCards() {
+  document.querySelectorAll(".case-card.is-loading").forEach((el) => setCardBusy(el, false));
+}
+window.addEventListener("pagehide", clearBusyCards);
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) clearBusyCards();
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) clearBusyCards();
 });
 
 async function init() {
