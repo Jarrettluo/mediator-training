@@ -1,16 +1,17 @@
-import { listHistory, clearHistory } from "../api.js?v=v0.0.5-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.5-20261226";
-import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.5-20261226";
-import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.5-20261226";
+import { listHistory, clearHistory } from "../api.js?v=v0.0.6-20261226";
+import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.6-20261226";
+import { formatUtcTimestamp, toUtcDate } from "../time.js?v=v0.0.6-20261226";
+import { escapeHtml, reviewRailHtml } from "../users.js?v=v0.0.6-20261226";
 
 const $app = document.getElementById("app");
 
 function renderShell() {
   return `
     <div class="top-bar">
-      <div class="top-bar__title"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>训练历史</span></div>
+      <div class="top-bar__title">${icon("history")}<span>训练历史</span></div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./index.html" aria-label="返回首页"><i class="fa-solid fa-house" aria-hidden="true"></i><span>首页</span></a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("house")}<span>首页</span></a>
       </div>
     </div>
     <main class="history-page">
@@ -62,7 +63,7 @@ function historyCardHtml(item) {
 function clearButtonHtml() {
   return `
     <button class="history-clear" id="clear-history" type="button">
-      <i class="fa-solid fa-trash-can" aria-hidden="true"></i><span>清空历史记录</span>
+      ${icon("trash-2")}<span>清空历史记录</span>
     </button>`;
 }
 
@@ -92,6 +93,7 @@ async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
   $app.innerHTML = renderShell();
+  bindIconFeedback();
   try {
     const items = await listHistory();
     render(items);

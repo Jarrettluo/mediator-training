@@ -44,9 +44,9 @@
 
 .settings__btn {
   padding: 7px 12px;
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   background: var(--color-primary-soft);
-  border: 1px solid rgba(37, 99, 235, 0.2);
+  border: 1px solid rgba(34, 95, 255, 0.2);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: 700;
@@ -55,7 +55,7 @@
 .settings__btn--danger {
   color: var(--color-mic);
   background: var(--color-mic-soft);
-  border-color: rgba(220, 38, 38, 0.18);
+  border-color: rgba(180, 35, 24, 0.18);
 }
 
 .settings__btn:active { opacity: 0.8; }
@@ -104,7 +104,7 @@
   flex-direction: column;
   gap: 10px;
 }
-.import-npc__head { font-weight: 700; color: var(--color-primary); font-size: var(--text-xs); }
+.import-npc__head { font-weight: 700; color: var(--color-primary-ink); font-size: var(--text-xs); }
 
 .import-field { display: flex; flex-direction: column; gap: 4px; }
 .import-field > span { color: var(--text-secondary); font-size: var(--text-xs); }
@@ -193,8 +193,8 @@
   font-size: var(--text-xs);
   flex-shrink: 0;
 }
-.case-chip--seed { color: var(--color-consumer); background: var(--color-consumer-soft); }
-.case-chip--imported { color: var(--color-primary); background: var(--color-primary-soft); }
+.case-chip--seed { color: var(--color-consumer-ink); background: var(--color-consumer-soft); }
+.case-chip--imported { color: var(--color-primary-ink); background: var(--color-primary-soft); }
 .case-list__actions {
   display: flex;
   flex-direction: column;
@@ -204,9 +204,9 @@
 }
 .case-list__btn {
   padding: 6px 10px;
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   background: var(--color-primary-soft);
-  border: 1px solid rgba(37, 99, 235, 0.2);
+  border: 1px solid rgba(34, 95, 255, 0.2);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
   font-weight: 700;
@@ -215,7 +215,7 @@
 .case-list__btn--danger {
   color: var(--color-mic);
   background: var(--color-mic-soft);
-  border-color: rgba(220, 38, 38, 0.18);
+  border-color: rgba(180, 35, 24, 0.18);
 }
 
 /* 弹窗(设置页复用:删除确认 / 查看剧本;设置页不加载 training.css,故自备) */
@@ -266,7 +266,7 @@
   font-size: var(--text-sm);
 }
 .settings-modal__cancel { background: var(--bg-secondary); color: var(--text-secondary); }
-.settings-modal__confirm { background: #dc2626; color: #fff; }
+.settings-modal__confirm { background: var(--color-mic); color: #fff; }
 
 /* 查看剧本弹窗内容 */
 .case-view__summary {
@@ -309,7 +309,7 @@
   margin-bottom: 6px;
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
 }
 .case-view__field {
   display: flex;

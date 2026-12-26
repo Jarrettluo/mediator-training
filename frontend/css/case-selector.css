@@ -14,7 +14,7 @@
   padding: 26px 22px;
   margin-bottom: 30px;
   color: var(--text-on-primary);
-  background: linear-gradient(135deg, #2563eb 0%, #6d28d9 100%);
+  background: linear-gradient(135deg, #1953F4 0%, #3D7AFF 100%);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -34,10 +34,10 @@
 .home-hero__eyebrow {
   position: relative;
   z-index: 1;
-  color: #dbeafe;
-  font-size: 10px;
+  color: #E4EEFF;
+  font-size: var(--text-2xs);
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: var(--tracking-caps);
 }
 
 .home-hero__title {
@@ -45,9 +45,10 @@
   z-index: 1;
   max-width: 360px;
   margin-top: 10px;
-  font-size: clamp(25px, 7vw, 32px);
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  font-size: clamp(24px, 6.6vw, 30px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: var(--tracking-tight);
 }
 
 .home-hero__summary {
@@ -55,7 +56,7 @@
   z-index: 1;
   max-width: 360px;
   margin-top: 12px;
-  color: #dbeafe;
+  color: #EFF5FF;
   font-size: var(--text-sm);
   line-height: 1.7;
 }
@@ -79,7 +80,7 @@
 }
 
 .case-card:hover {
-  border-color: rgba(37, 99, 235, 0.32);
+  border-color: rgba(34, 95, 255, 0.34);
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
 }
@@ -103,20 +104,21 @@
 
 .case-card__difficulty {
   padding: 4px 8px;
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   background: var(--color-primary-soft);
   border-radius: var(--radius-full);
-  font-size: 10px;
+  font-size: var(--text-2xs);
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .case-card__difficulty--beginner {
-  color: var(--color-consumer);
+  color: var(--color-consumer-ink);
   background: var(--color-consumer-soft);
 }
 
 .case-card__difficulty--intermediate {
-  color: var(--color-warning);
+  color: var(--color-operator-ink);
   background: var(--color-warning-soft);
 }
 
@@ -156,7 +158,7 @@
   font-size: var(--text-xs);
 }
 
-.case-card__npcs i {
+.case-card__npcs .icon {
   margin-right: 5px;
   color: var(--color-primary);
 }

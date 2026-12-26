@@ -1,8 +1,9 @@
 // 管理中心：两个标签页 —— 用户管理 + 案例历史。
 // 用户列表/详情动作走 /api/users*；案例历史走 /api/history（支持按用户过滤 + 排序）。
 // 渲染工具集中 ../users.js，与用户详情页共用同一套卡片样式。
-import { listUsers, listHistory } from "../api.js?v=v0.0.5-20261226";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.5-20261226";
+import { listUsers, listHistory } from "../api.js?v=v0.0.6-20261226";
+import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.6-20261226";
 import {
   escapeHtml,
   maskPhone,
@@ -10,7 +11,7 @@ import {
   avatarIndex,
   relTime,
   historyCardHtml,
-} from "../users.js?v=v0.0.5-20261226";
+} from "../users.js?v=v0.0.6-20261226";
 
 const $app = document.getElementById("app");
 
@@ -19,19 +20,19 @@ const $app = document.getElementById("app");
 function renderShell() {
   return `
     <div class="top-bar">
-      <div class="top-bar__title"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span>管理中心</span></div>
+      <div class="top-bar__title">${icon("shield-user")}<span>管理中心</span></div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./index.html" aria-label="返回首页"><i class="fa-solid fa-house" aria-hidden="true"></i><span>首页</span></a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("house")}<span>首页</span></a>
       </div>
     </div>
     <main class="admin">
       <div class="admin-tabs" id="admin-tabs">
         <button class="admin-tab is-active" data-tab="users" type="button">
-          <i class="fa-solid fa-users" aria-hidden="true"></i><span>用户管理</span>
+          ${icon("users")}<span>用户管理</span>
           <span class="admin-tab__count" id="tab-users-count"></span>
         </button>
         <button class="admin-tab" data-tab="history" type="button">
-          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>案例历史</span>
+          ${icon("history")}<span>案例历史</span>
           <span class="admin-tab__count" id="tab-history-count"></span>
         </button>
       </div>
@@ -55,7 +56,7 @@ function viewUsersHtml() {
     </div>
     <div class="admin-toolbar">
       <div class="admin-search">
-        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        ${icon("search")}
         <input id="user-search" type="search" placeholder="搜索手机号 / 昵称" autocomplete="off">
       </div>
       <div class="admin-filters" id="user-filters">
@@ -124,11 +125,11 @@ function userCardHtml(u) {
         <div class="user-card__head">${name}${badges}</div>
         <div class="user-card__phone">${escapeHtml(maskPhone(u.phone))}</div>
         <div class="user-card__meta">
-          <span><i class="fa-regular fa-clock" aria-hidden="true"></i> 最后登录 ${relTime(u.last_login_at)}</span>
-          <span><i class="fa-solid fa-list-check" aria-hidden="true"></i> 案例 ${u.case_count ?? 0}</span>
+          <span>${icon("clock")} 最后登录 ${relTime(u.last_login_at)}</span>
+          <span>${icon("list-checks")} 案例 ${u.case_count ?? 0}</span>
         </div>
       </div>
-      <i class="fa-solid fa-chevron-right user-card__chevron" aria-hidden="true"></i>
+      ${icon("chevron-right", { cls: "user-card__chevron" })}
     </button>`;
 }
 
@@ -225,6 +226,7 @@ async function init() {
   if (!me) return;
   state.selfUid = me.uid;
   $app.innerHTML = renderShell();
+  bindIconFeedback();
   document.getElementById("view-users").innerHTML = viewUsersHtml();
   document.getElementById("view-history").innerHTML = viewHistoryHtml();
 

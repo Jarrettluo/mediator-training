@@ -2,10 +2,10 @@
 // 阈值与标签改动只在这里改;类名里的 tone 与 theme.css 的 --score-* token 一一对应。
 
 const BANDS = [
-  { min: 90, label: "优秀", tone: "excellent", icon: "fa-medal" },
-  { min: 75, label: "良好", tone: "good", icon: "fa-medal" },
-  { min: 60, label: "及格", tone: "fair", icon: "fa-medal" },
-  { min: 0, label: "需提升", tone: "poor", icon: "fa-triangle-exclamation" },
+  { min: 90, label: "优秀", tone: "excellent", icon: "medal" },
+  { min: 75, label: "良好", tone: "good", icon: "medal" },
+  { min: 60, label: "及格", tone: "fair", icon: "medal" },
+  { min: 0, label: "需提升", tone: "poor", icon: "triangle-alert" },
 ];
 
 /** 把 0~100 分映射到等级档。score 非法(null/NaN/非数字)返回 null。 */
@@ -24,16 +24,16 @@ export function scoreBand(score) {
  */
 export function reviewBadge(status, score) {
   if (status === "pending") {
-    return { status: "pending", label: "评分中", tone: "none", icon: "fa-hourglass-half", score: null };
+    return { status: "pending", label: "评分中", tone: "none", icon: "hourglass", score: null };
   }
   if (status === "failed") {
-    return { status: "failed", label: "评分失败", tone: "none", icon: "fa-triangle-exclamation", score: null };
+    return { status: "failed", label: "评分失败", tone: "none", icon: "triangle-alert", score: null };
   }
   const band = scoreBand(score);
   if (band) {
     return { status: "done", label: band.label, tone: band.tone, icon: band.icon, score: Math.round(score) };
   }
-  return { status: "none", label: "未评分", tone: "none", icon: "fa-minus", score: null };
+  return { status: "none", label: "未评分", tone: "none", icon: "minus", score: null };
 }
 
 /** 把 0~100 分归一化到 0~100 的整数,用于渲染进度条宽度;非法返回 0。 */

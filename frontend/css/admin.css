@@ -42,7 +42,7 @@
 }
 
 .admin-tab.is-active {
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   background: var(--bg-card);
   box-shadow: var(--shadow-sm);
 }
@@ -56,7 +56,7 @@
 }
 
 .admin-tab.is-active .admin-tab__count {
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   background: var(--color-primary-soft);
 }
 
@@ -75,7 +75,7 @@
   border-radius: var(--radius-md);
 }
 
-.stat-tile__num { font-size: var(--text-lg); font-weight: 800; color: var(--text-primary); }
+.stat-tile__num { font-size: var(--text-lg); font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .stat-tile__label { margin-top: 2px; font-size: var(--text-xs); color: var(--text-muted); }
 .stat-tile--admin .stat-tile__num { color: var(--color-primary); }
 .stat-tile--mediator .stat-tile__num { color: var(--color-consumer); }
@@ -94,7 +94,7 @@
   border-radius: var(--radius-md);
 }
 
-.admin-search i { color: var(--text-muted); }
+.admin-search .icon { color: var(--text-muted); font-size: 16px; }
 
 .admin-search input {
   flex: 1;
@@ -129,9 +129,9 @@
 }
 
 .filter-chip.is-active {
-  color: var(--color-primary);
+  color: var(--color-primary-ink);
   background: var(--color-primary-soft);
-  border-color: rgba(37, 99, 235, 0.25);
+  border-color: rgba(34, 95, 255, 0.28);
 }
 
 /* 用户列表 */
@@ -165,19 +165,20 @@
   color: #fff;
 }
 
-.avatar--0 { background: linear-gradient(135deg, #6366f1, #8b5cf6); }
-.avatar--1 { background: linear-gradient(135deg, #0ea5e9, #22d3ee); }
-.avatar--2 { background: linear-gradient(135deg, #10b981, #34d399); }
-.avatar--3 { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
-.avatar--4 { background: linear-gradient(135deg, #ef4444, #f97316); }
-.avatar--5 { background: linear-gradient(135deg, #ec4899, #f472b6); }
+/* 头像底色只用蓝/青/金/绿家族，不再出现紫与粉 */
+.avatar--0 { background: linear-gradient(135deg, #1953F4, #3D7AFF); }
+.avatar--1 { background: linear-gradient(135deg, #0B7A8A, #22A3B5); }
+.avatar--2 { background: linear-gradient(135deg, #0B7A46, #2FA36B); }
+.avatar--3 { background: linear-gradient(135deg, #A85200, #D98324); }
+.avatar--4 { background: linear-gradient(135deg, #1646C9, #5C86F5); }
+.avatar--5 { background: linear-gradient(135deg, #3F6D8C, #6DA2C4); }
 
 .user-card__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .user-card__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .user-card__name { font-size: var(--text-md); font-weight: 700; }
 .user-card__phone { color: var(--text-muted); font-size: var(--text-xs); }
 .user-card__meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--text-xs); color: var(--text-muted); }
-.user-card__meta i { font-size: var(--text-xs); }
+.user-card__meta .icon { font-size: 13px; color: var(--text-muted); }
 .user-card__chevron { color: var(--text-muted); flex-shrink: 0; font-size: var(--text-sm); }
 
 .badge {
@@ -190,10 +191,10 @@
   font-weight: 600;
 }
 
-.badge--admin { color: var(--color-primary); background: var(--color-primary-soft); }
-.badge--mediator { color: var(--color-consumer); background: var(--color-consumer-soft); }
+.badge--admin { color: var(--color-primary-ink); background: var(--color-primary-soft); }
+.badge--mediator { color: var(--color-consumer-ink); background: var(--color-consumer-soft); }
 .badge--disabled { color: var(--color-mic); background: var(--color-mic-soft); }
-.badge--active { color: var(--color-consumer); background: var(--color-consumer-soft); }
+.badge--active { color: var(--color-consumer-ink); background: var(--color-consumer-soft); }
 .badge--self { color: var(--color-evaluator); background: var(--color-evaluator-soft); }
 
 /* 案例历史（用户下拉 + 排序） */

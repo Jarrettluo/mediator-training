@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#F6F5F1">
+  <meta name="theme-color" content="#F6FBFF">
   <title>注册 - 调解员训练系统</title>
+  <link rel="icon" href="./assets/icons/favicon.ico" sizes="48x48">
+  <link rel="icon" href="./assets/icons/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./assets/icons/icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="调解训练">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="./css/login.css?v=v0.0.5-20261226">
-  <link rel="stylesheet" href="./css/register.css?v=v0.0.5-20261226">
+  <link rel="stylesheet" href="./css/icons.css?v=v0.0.6-20261226">
+  <link rel="stylesheet" href="./css/theme.css?v=v0.0.6-20261226">
+  <link rel="stylesheet" href="./css/login.css?v=v0.0.6-20261226">
+  <link rel="stylesheet" href="./css/register.css?v=v0.0.6-20261226">
   <script src="./js/font-lock.js"></script>
 </head>
 <body>
 <div class="app">
   <div class="login-wrap">
     <div class="brand">
-      <div class="brand-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+      <div class="brand-icon" id="brandIcon"></div>
       <h1 class="brand-title">创建账号</h1>
       <div class="brand-sub">手机号注册 · 快速开始训练</div>
     </div>
@@ -44,7 +47,7 @@
           <input class="field-input" type="password" id="password" placeholder="至少 6 位"
                  autocomplete="new-password">
           <button class="toggle-pw" id="togglePw" type="button" aria-label="显示密码">
-            <i class="fa-solid fa-eye" id="eyeIcon"></i>
+            <svg class="icon icon--eye" id="eyeIcon" viewBox="0 0 24 24" aria-hidden="true"></svg>
           </button>
         </div>
       </div>
@@ -58,6 +61,6 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<script type="module" src="./js/pages/register.js?v=v0.0.5-20261226"></script>
+<script type="module" src="./js/pages/register.js?v=v0.0.6-20261226"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 // 用户详情页：由 admin 用户列表跳入，?uid= 指定用户。
 // 数据来自 GET /api/users/{uid}；改角色/禁用走 PATCH /api/users/{uid}。
 // 案例历史卡片与渲染工具复用 ../users.js，与管理页/admin 保持一致。
-import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.5-20261226";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.5-20261226";
-import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.5-20261226";
+import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.6-20261226";
+import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.6-20261226";
+import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.6-20261226";
 
 const $app = document.getElementById("app");
 
@@ -27,11 +28,11 @@ function displayName(user) {
 function render() {
   const isSelf = u.uid === me.uid;
   const roleBtn = u.role === "admin"
-    ? { cls: "ud-btn--ghost", icon: "fa-arrow-down", label: "降为调解员" }
-    : { cls: "ud-btn--primary", icon: "fa-arrow-up", label: "设为管理员" };
+    ? { cls: "ud-btn--ghost", icon: "arrow-down", label: "降为调解员" }
+    : { cls: "ud-btn--primary", icon: "arrow-up", label: "设为管理员" };
   const statusBtn = u.status === "disabled"
-    ? { cls: "ud-btn--success", icon: "fa-unlock", label: "启用账号" }
-    : { cls: "ud-btn--danger", icon: "fa-ban", label: "禁用账号" };
+    ? { cls: "ud-btn--success", icon: "lock-open", label: "启用账号" }
+    : { cls: "ud-btn--danger", icon: "ban", label: "禁用账号" };
 
   const histories = u.history || [];
   const historyHtml = histories.length
@@ -41,11 +42,11 @@ function render() {
   $app.innerHTML = `
     <div class="top-bar">
       <div class="top-bar__title">
-        <a class="ud-back" href="./admin.html" aria-label="返回用户管理"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
-        <i class="fa-solid fa-user" aria-hidden="true"></i><span>用户详情</span>
+        <a class="ud-back" href="./admin.html" aria-label="返回用户管理">${icon("arrow-left")}</a>
+        ${icon("user")}<span>用户详情</span>
       </div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理"><i class="fa-solid fa-users" aria-hidden="true"></i><span>用户管理</span></a>
+        <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理">${icon("users")}<span>用户管理</span></a>
       </div>
     </div>
     <main class="user-detail">
@@ -73,15 +74,17 @@ function render() {
         <div class="profile-actions">
           ${isSelf
             ? '<div class="profile-note">当前登录账号 · 不可更改自身角色或状态</div>'
-            : `<button class="ud-btn ${roleBtn.cls}" id="act-role" type="button"><i class="fa-solid ${roleBtn.icon}" aria-hidden="true"></i>${roleBtn.label}</button>
-               <button class="ud-btn ${statusBtn.cls}" id="act-status" type="button"><i class="fa-solid ${statusBtn.icon}" aria-hidden="true"></i>${statusBtn.label}</button>
-               <button class="ud-btn ud-btn--reset" id="act-reset-pw" type="button"><i class="fa-solid fa-key" aria-hidden="true"></i>重置密码</button>`}
+            : `<button class="ud-btn ${roleBtn.cls}" id="act-role" type="button">${icon(roleBtn.icon)}${roleBtn.label}</button>
+               <button class="ud-btn ${statusBtn.cls}" id="act-status" type="button">${icon(statusBtn.icon)}${statusBtn.label}</button>
+               <button class="ud-btn ud-btn--reset" id="act-reset-pw" type="button">${icon("key")}重置密码</button>`}
         </div>
       </section>
       <div class="section-title"><span>操作历史案例</span><span class="count">${histories.length} 条</span></div>
       <div class="history-list">${historyHtml}</div>
     </main>
   `;
+
+  bindIconFeedback();
 
   if (!isSelf) {
     document.getElementById("act-role").addEventListener("click", () => doPatch({
@@ -144,9 +147,9 @@ async function load() {
   } catch (err) {
     $app.innerHTML = `
       <div class="top-bar">
-        <div class="top-bar__title"><i class="fa-solid fa-user" aria-hidden="true"></i><span>用户详情</span></div>
+        <div class="top-bar__title">${icon("user")}<span>用户详情</span></div>
         <div class="top-bar__actions">
-          <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理"><i class="fa-solid fa-users" aria-hidden="true"></i><span>用户管理</span></a>
+          <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理">${icon("users")}<span>用户管理</span></a>
         </div>
       </div>
       <main class="user-detail"><div class="user-list__empty">用户不存在或已删除</div></main>

@@ -1,6 +1,7 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.5-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.5-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.6-20261226";
+import { icon, brandMark, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.6-20261226";
 
 const $app = document.getElementById("app");
 
@@ -8,15 +9,15 @@ function renderShell() {
   return `
     <div class="top-bar">
       <div class="brand">
-        <span class="brand__mark" aria-hidden="true"><i class="fa-solid fa-scale-balanced"></i></span>
+        <span class="brand__mark" aria-hidden="true">${brandMark({ size: 30 })}</span>
         <div>
           <div class="brand__eyebrow">MEDIATION LAB</div>
           <div class="brand__name">调解员训练</div>
         </div>
       </div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./history.html" aria-label="训练历史"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>历史</span></a>
-        <a class="top-bar__btn" href="./settings.html" aria-label="系统设置"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>设置</span></a>
+        <a class="top-bar__btn" href="./history.html" aria-label="训练历史">${icon("history")}<span>历史</span></a>
+        <a class="top-bar__btn" href="./settings.html" aria-label="系统设置">${icon("settings")}<span>设置</span></a>
       </div>
     </div>
     <main class="home-content">
@@ -49,10 +50,10 @@ function renderCase(c) {
       </div>
       <div class="case-card__summary">${escapeHtml(c.summary)}</div>
       <div class="case-card__meta">
-        <span class="case-card__meta-item"><i class="fa-regular fa-clock" aria-hidden="true"></i> 约 ${escapeHtml(c.estimated_minutes)} 分钟</span>
+        <span class="case-card__meta-item">${icon("clock")} 约 ${escapeHtml(c.estimated_minutes)} 分钟</span>
         ${(c.tags || []).map(t => `<span class="case-card__tag">${escapeHtml(t)}</span>`).join("")}
       </div>
-      <div class="case-card__npcs"><i class="fa-solid fa-user-group" aria-hidden="true"></i>参与角色：${(c.npc_names || []).map(escapeHtml).join("、")}</div>
+      <div class="case-card__npcs">${icon("users-round")}参与角色：${(c.npc_names || []).map(escapeHtml).join("、")}</div>
     </a>
   `;
 }
@@ -68,6 +69,7 @@ async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
   $app.innerHTML = renderShell();
+  bindIconFeedback();
   try {
     const cases = await listCases();
     const $list = document.getElementById("case-list");

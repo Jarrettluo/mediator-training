@@ -1,8 +1,13 @@
 // 注册页逻辑：表单校验 → POST /api/auth/register → 成功自动登录跳转 index.html
-import { register } from "../api.js?v=v0.0.5-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.5-20261226";
+import { register } from "../api.js?v=v0.0.6-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.6-20261226";
+import { brandMark, setIcon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
 
 document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
+
+// 品牌标志「声·光」+ 图标点击动效
+document.getElementById("brandIcon").innerHTML = brandMark({ size: 32 });
+bindIconFeedback();
 
 const $ = (id) => document.getElementById(id);
 const $toast = $("toast");
@@ -17,7 +22,7 @@ function showToast(msg, duration = 2400) {
 
 function setPwVisible(visible) {
   $("password").type = visible ? "text" : "password";
-  $("eyeIcon").className = visible ? "fa-solid fa-eye-slash" : "fa-solid fa-eye";
+  setIcon($("eyeIcon"), visible ? "eye-off" : "eye");
   $("togglePw").setAttribute("aria-label", visible ? "隐藏密码" : "显示密码");
 }
 

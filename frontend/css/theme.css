@@ -1,79 +1,171 @@
-/* 全局浅色主题 - 专业调解训练界面 */
+/* 全局浅色主题 —— 「声·光」电光蓝体系（brand-v3）
+ *
+ * 色阶按 OKLCH 计算：blue 1-12 / gray 1-12。用法约定（类 Radix）：
+ *   1-2  页面底      3-5  组件底（soft）    6-8  边框
+ *   9    主色        10   悬停/按压         11   小字（≥4.5:1）  12   标题
+ * 语义 token 只映射到下面这些色阶，页面里不要再写死十六进制色值。
+ * 字号一律 px（配合 js/font-lock.js 锁死微信字号缩放）。
+ */
+
+/* 自托管 Inter（拉丁 + 扩展），不依赖 Google Fonts（国内会卡）。
+   只有拉丁走 Inter，中文回落系统苹方/思源。 */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
-  --color-primary: #1d4ed8;
-  --color-primary-bright: #2563eb;
-  --color-primary-soft: #e0ecff;
-  --color-consumer: #0f766e;
-  --color-consumer-soft: #d1fae5;
-  --color-operator: #c2410c;
-  --color-operator-soft: #ffedd5;
-  --color-evaluator: #6d28d9;
-  --color-evaluator-soft: #ede9fe;
-  --color-mic: #dc2626;
-  --color-mic-soft: #fee2e2;
-  --color-warning: #b45309;
-  --color-warning-soft: #fef3c7;
+  /* ---------- 蓝色阶（hue 264） ---------- */
+  --blue-1: #F6FBFF;
+  --blue-2: #EDF5FF;
+  --blue-3: #DBECFF;
+  --blue-4: #C6E0FF;
+  --blue-5: #ADD1FF;
+  --blue-6: #8FBCFF;
+  --blue-7: #679EFF;
+  --blue-8: #3D7AFF;
+  --blue-9: #225FFF;   /* 主题色 */
+  --blue-10: #1953F4;  /* 按压 */
+  --blue-11: #1646C9;  /* 小字/深蓝文字 */
+  --blue-12: #0D2768;
 
-  /* 评分等级配色(历史列表评分条 + 详情评审卡共用)。
-     四档对应「金银铜红」勋章隐喻:优秀=金/琥珀、良好=银灰、及格=铜橙、需提升=红。 */
-  --score-excellent: #b45309;
-  --score-excellent-soft: #fdeec5;
-  --score-good: #475569;
-  --score-good-soft: #e2e8f0;
-  --score-fair: #c2410c;
-  --score-fair-soft: #ffedd5;
-  --score-poor: #dc2626;
-  --score-poor-soft: #fee2e2;
-  --score-none: #64748b;
-  --score-none-soft: #eef2f8;
+  /* ---------- 中性灰阶（hue 255，微蓝） ---------- */
+  --gray-1: #F8FAFD;
+  --gray-2: #F1F4F8;
+  --gray-3: #E5EAF0;
+  --gray-4: #D7DDE5;
+  --gray-5: #C5CDD7;
+  --gray-6: #AEB7C2;
+  --gray-7: #8B95A1;
+  --gray-8: #6C7582;
+  --gray-9: #535C67;
+  --gray-10: #3B434D;
+  --gray-11: #262C34;
+  --gray-12: #0F1319;
 
-  --bg-primary: #f5f7fb;
-  --bg-secondary: #eef2f8;
-  --bg-card: #ffffff;
-  --bg-elevated: #ffffff;
-  --bg-overlay: rgba(15, 23, 42, 0.45);
-  --border-subtle: rgba(15, 23, 42, 0.08);
-  --border-strong: rgba(15, 23, 42, 0.16);
+  /* ---------- 语义色 ---------- */
+  --color-primary: var(--blue-9);
+  --color-primary-bright: var(--blue-10);
+  --color-primary-soft: var(--blue-3);
+  --color-primary-ink: var(--blue-11);
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --text-on-primary: #ffffff;
+  --color-consumer: #0B7A8A;        /* 消费者 · 青 */
+  --color-consumer-soft: #DCF3F7;
+  --color-consumer-ink: #07606C;
+  --color-operator: #A85200;        /* 经营者 · 琥珀 */
+  --color-operator-soft: #FDEFD8;
+  --color-operator-ink: #8A3E06;
+  --color-evaluator: #1646C9;       /* AI 评审 · 深蓝 */
+  --color-evaluator-soft: #E2ECFF;
+  --color-mic: #B42318;             /* 危险/删除 · 红 */
+  --color-mic-soft: #FDE8E6;
+  --color-warning: #A85200;
+  --color-warning-soft: #FDEFD8;
+  --color-success: #0B7A46;
+  --color-success-soft: #DDF5E7;
+  --color-spark: #5CD8FF;           /* 冰青「光点」，只在深底上用 */
 
-  --shadow-sm: 0 6px 18px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 16px 36px rgba(15, 23, 42, 0.1);
-  --shadow-glow: 0 0 22px rgba(37, 99, 235, 0.22);
+  /* 评分等级（历史评分条 + 详情评审卡共用）。四档 = 金 / 银 / 铜 / 红。 */
+  --score-excellent: #A85200;
+  --score-excellent-soft: #FDEFD8;
+  --score-good: #535C67;
+  --score-good-soft: #E9EDF2;
+  --score-fair: #8B5A2B;
+  --score-fair-soft: #F6E9DA;
+  --score-poor: #B42318;
+  --score-poor-soft: #FDE8E6;
+  --score-none: #5F6876;
+  --score-none-soft: #EEF2F7;
 
+  /* ---------- 底 / 边框 / 文字 ---------- */
+  --bg-primary: var(--blue-1);
+  --bg-secondary: var(--gray-2);
+  --bg-card: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-overlay: rgba(15, 19, 25, 0.46);
+  --border-subtle: var(--gray-3);
+  --border-strong: var(--gray-4);
+
+  --text-primary: var(--gray-12);
+  --text-secondary: var(--gray-10);
+  --text-muted: #626B78;
+  --text-on-primary: #FFFFFF;
+  --text-placeholder: #98A2B0;
+
+  /* ---------- 阴影 ---------- */
+  --shadow-sm: 0 2px 10px rgba(15, 19, 25, 0.05);
+  --shadow-md: 0 12px 30px rgba(15, 19, 25, 0.09);
+  --shadow-glow: 0 10px 24px rgba(34, 95, 255, 0.24);
+
+  /* ---------- 间距（4pt 网格） ---------- */
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
   --space-xl: 32px;
 
+  /* ---------- 圆角 ---------- */
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 22px;
+  --radius-lg: 20px;
   --radius-full: 9999px;
 
-  --text-xs: 11px;
+  /* ---------- 字体 ---------- */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-num: "Inter", ui-monospace, -apple-system, sans-serif;
+
+  /* 字号阶梯（固定 px，禁止 rem/em）：
+     11 眉标/微标签 · 12 元信息 · 13 次要正文 · 15 正文 · 19 标题 · 24 页面大标题 · 30 品牌 */
+  --text-2xs: 11px;
+  --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 15px;
   --text-lg: 19px;
-  --text-xl: 28px;
+  --text-xl: 24px;
+  --text-2xl: 30px;
 
-  /* 训练页角色配色（仅训练页使用，不污染其他页面的既有 token）*/
-  --consumer-500: #e8834a;
-  --consumer-100: #fdeee5;
-  --consumer-700: #b85a2a;
-  --operator-500: #4a7be8;
-  --operator-100: #e8effd;
-  --operator-700: #2a5ab8;
-  --ink-900: #1a1d23;
-  --ink-600: #3d4350;
-  --ink-400: #6b7280;
-  --ink-100: #f0f2f6;
-  --active-glow: #10b981;
-  --danger: #ef4444;
+  --leading-tight: 1.25;
+  --leading-snug: 1.45;
+  --leading-normal: 1.65;
+  --leading-loose: 1.8;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.02em;
+  --tracking-caps: 0.14em;
+
+  /* ---------- 训练页角色色（只训练页用，取语义色的 500/100/700 三档） ---------- */
+  --consumer-500: var(--color-consumer);
+  --consumer-100: var(--color-consumer-soft);
+  --consumer-700: var(--color-consumer-ink);
+  --operator-500: #B45309;
+  --operator-100: var(--color-operator-soft);
+  --operator-700: var(--color-operator-ink);
+  --ink-900: var(--gray-12);
+  --ink-600: var(--gray-10);
+  --ink-400: var(--text-muted);
+  --ink-100: #EEF2F7;
+  --active-glow: #0B7A46;
+  --danger: var(--color-mic);
 }
 
 * {
@@ -92,12 +184,14 @@
 html,
 body {
   min-height: 100%;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-family: var(--font-sans);
   font-size: var(--text-md);
+  line-height: 1.5;
   color: var(--text-primary);
   background: var(--bg-primary);
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   /* 字号锁定第一层：禁止微信 / 系统字体大小自动放大文字。
      第二层见 js/font-lock.js（行内 !important + WeixinJSBridge 重置字号档位）。 */
   -webkit-text-size-adjust: 100% !important;
@@ -147,8 +241,8 @@ body {
   margin: 0 auto;
   position: relative;
   background:
-    radial-gradient(circle at 12% 8%, rgba(37, 99, 235, 0.06), transparent 36%),
-    radial-gradient(circle at 90% 38%, rgba(109, 40, 217, 0.05), transparent 32%),
+    radial-gradient(110% 42% at 100% 0%, rgba(34, 95, 255, 0.06), transparent 60%),
+    radial-gradient(80% 30% at 0% 0%, rgba(92, 216, 255, 0.08), transparent 55%),
     var(--bg-primary);
 }
 
@@ -177,5 +271,5 @@ a:focus-visible {
 }
 
 ::selection {
-  background: rgba(37, 99, 235, 0.18);
+  background: rgba(34, 95, 255, 0.16);
 }

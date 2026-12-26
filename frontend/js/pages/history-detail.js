@@ -1,7 +1,8 @@
-import { getHistory } from "../api.js?v=v0.0.5-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.5-20261226";
-import { clampScore, reviewBadge } from "../score.js?v=v0.0.5-20261226";
-import { formatUtcTimestamp } from "../time.js?v=v0.0.5-20261226";
+import { getHistory } from "../api.js?v=v0.0.6-20261226";
+import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.6-20261226";
+import { clampScore, reviewBadge } from "../score.js?v=v0.0.6-20261226";
+import { formatUtcTimestamp } from "../time.js?v=v0.0.6-20261226";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -19,10 +20,10 @@ const roleLabels = {
 function renderHeader() {
   return `
     <div class="top-bar">
-      <div class="top-bar__title"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>训练详情</span></div>
+      <div class="top-bar__title">${icon("file-text")}<span>训练详情</span></div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./history.html" aria-label="返回历史"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>历史</span></a>
-        <a class="top-bar__btn" href="./index.html" aria-label="返回首页"><i class="fa-solid fa-house" aria-hidden="true"></i><span>首页</span></a>
+        <a class="top-bar__btn" href="./history.html" aria-label="返回历史">${icon("history")}<span>历史</span></a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("house")}<span>首页</span></a>
       </div>
     </div>
   `;
@@ -57,7 +58,7 @@ function renderReviewCard(review) {
         <div class="review-card__head">
           ${title}
           <span class="review-card__badge review-card__badge--${badge.tone}">
-            <i class="fa-solid ${badge.icon}" aria-hidden="true"></i>
+            ${icon(badge.icon)}
             <span class="review-card__badge-score">${badge.score}</span>
             <span>${escapeHtml(badge.label)}</span>
           </span>
@@ -94,7 +95,7 @@ function renderReviewCard(review) {
     <section class="review-card">
       <div class="review-card__head">${title}</div>
       <div class="review-card__empty">
-        <i class="fa-solid ${badge.icon}" aria-hidden="true"></i>
+        ${icon(badge.icon)}
         <span>${escapeHtml(hint)}</span>
       </div>
     </section>`;
@@ -117,7 +118,7 @@ function renderTranscript(detail) {
 function renderMain(detail) {
   return `
     <main class="history-detail">
-      <a class="history-detail__back" href="./history.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>返回历史列表</span></a>
+      <a class="history-detail__back" href="./history.html">${icon("arrow-left")}<span>返回历史列表</span></a>
       ${renderCaseHeader(detail)}
       ${renderReviewCard(detail.review)}
       ${renderTranscript(detail)}
@@ -149,6 +150,7 @@ function scheduleReviewPoll() {
 async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
+  bindIconFeedback();
   if (!sessionId) {
     $app.innerHTML = `${renderHeader()}<div class="loading">缺少 session_id</div>`;
     return;

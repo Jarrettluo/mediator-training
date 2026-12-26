@@ -21,7 +21,7 @@
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
-  background: rgba(15, 23, 42, 0.04);
+  background: var(--gray-2);
   border: 1px solid var(--border-subtle);
   border-radius: 11px;
   text-decoration: none;
@@ -75,9 +75,9 @@
 }
 
 .ud-btn--primary { color: #fff; background: var(--color-primary); }
-.ud-btn--ghost { color: var(--color-primary); background: var(--color-primary-soft); border: 1px solid rgba(37, 99, 235, 0.2); }
-.ud-btn--danger { color: var(--color-mic); background: var(--color-mic-soft); border: 1px solid rgba(220, 38, 38, 0.18); }
-.ud-btn--success { color: var(--color-consumer); background: var(--color-consumer-soft); border: 1px solid rgba(15, 118, 110, 0.2); }
+.ud-btn--ghost { color: var(--color-primary-ink); background: var(--color-primary-soft); border: 1px solid rgba(34, 95, 255, 0.2); }
+.ud-btn--danger { color: var(--color-mic); background: var(--color-mic-soft); border: 1px solid rgba(180, 35, 24, 0.18); }
+.ud-btn--success { color: var(--color-consumer-ink); background: var(--color-consumer-soft); border: 1px solid rgba(15, 118, 110, 0.2); }
 .ud-btn--reset { color: var(--color-evaluator); background: var(--color-evaluator-soft); border: 1px solid rgba(109, 40, 217, 0.2); }
 .ud-btn:disabled { opacity: 0.5; }
 
@@ -104,7 +104,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(15, 23, 42, 0.4);
+  background: var(--bg-overlay);
 }
 
 .pw-modal__dialog {

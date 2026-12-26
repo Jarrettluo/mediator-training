@@ -1,8 +1,9 @@
 // 用户渲染工具（纯函数，无内置数据）。
 // 管理中心(admin)与用户详情页(user-detail)共用；历史卡片渲染也集中在此，
 // 保证两处与 history.js 的卡片样式一致。数据来自 /api/users、/api/history。
-import { reviewBadge } from "./score.js?v=v0.0.5-20261226";
-import { formatUtcTimestamp, toUtcDate } from "./time.js?v=v0.0.5-20261226";
+import { reviewBadge } from "./score.js?v=v0.0.6-20261226";
+import { icon } from "./icons.js?v=v0.0.6-20261226";
+import { formatUtcTimestamp, toUtcDate } from "./time.js?v=v0.0.6-20261226";
 
 // ============ 工具 ============
 
@@ -54,7 +55,7 @@ export function reviewRailHtml(item) {
     : "";
   return `
     <div class="history-item__rail history-item__rail--${badge.tone}">
-      <i class="fa-solid ${badge.icon} history-item__rail-icon" aria-hidden="true"></i>
+      ${icon(badge.icon, { cls: "history-item__rail-icon" })}
       ${scoreHtml}
       <span class="history-item__rail-label">${escapeHtml(badge.label)}</span>
     </div>`;

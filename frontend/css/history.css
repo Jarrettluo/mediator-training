@@ -32,7 +32,7 @@
 }
 
 .history-item:hover {
-  border-color: rgba(37, 99, 235, 0.3);
+  border-color: rgba(34, 95, 255, 0.32);
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);
 }
@@ -96,8 +96,8 @@
 .history-item__rail--poor { color: var(--score-poor); background: var(--score-poor-soft); }
 .history-item__rail--none { color: var(--score-none); background: var(--score-none-soft); }
 
-.history-item__rail-icon { font-size: 16px; line-height: 1; }
-.history-item__rail-score { font-size: 22px; font-weight: 800; line-height: 1; }
+.history-item__rail-icon { font-size: 17px; line-height: 1; }
+.history-item__rail-score { font-size: 22px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .history-item__rail-label { font-size: var(--text-xs); font-weight: 600; }
 
 /* 清空历史按钮 */
@@ -111,7 +111,7 @@
   margin-top: 14px;
   color: var(--color-mic);
   background: var(--color-mic-soft);
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(180, 35, 24, 0.2);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   font-weight: 600;
@@ -224,14 +224,14 @@
   font-weight: 700;
 }
 
-.review-card__badge i { font-size: 15px; }
+.review-card__badge .icon { font-size: 15px; }
 .review-card__badge--excellent { color: var(--score-excellent); background: var(--score-excellent-soft); }
 .review-card__badge--good { color: var(--score-good); background: var(--score-good-soft); }
 .review-card__badge--fair { color: var(--score-fair); background: var(--score-fair-soft); }
 .review-card__badge--poor { color: var(--score-poor); background: var(--score-poor-soft); }
 .review-card__badge--none { color: var(--score-none); background: var(--score-none-soft); }
 
-.review-card__badge-score { font-size: var(--text-lg); font-weight: 800; }
+.review-card__badge-score { font-size: var(--text-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .review-card__empty {
   display: flex;

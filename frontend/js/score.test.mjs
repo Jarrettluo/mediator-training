@@ -30,7 +30,7 @@ test("reviewBadge: done 状态带分数", () => {
   assert.equal(b.status, "done");
   assert.equal(b.label, "优秀");
   assert.equal(b.tone, "excellent");
-  assert.equal(b.icon, "fa-medal");
+  assert.equal(b.icon, "medal");
   assert.equal(b.score, 93);
 });
 

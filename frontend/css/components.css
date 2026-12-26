@@ -9,11 +9,11 @@
   justify-content: space-between;
   gap: var(--space-md);
   padding: 12px var(--space-md);
-  background: rgba(255, 255, 255, 0.42);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(246, 251, 255, 0.72);
+  border-bottom: 1px solid var(--border-subtle);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 6px 18px rgba(15, 19, 25, 0.05);
 }
 
 .top-bar__title,
@@ -30,25 +30,26 @@
   letter-spacing: 0.01em;
 }
 
-.brand__mark,
-.top-bar__title > i {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+.brand__mark {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  border: 1px solid rgba(37, 99, 235, 0.18);
-  border-radius: 11px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
+
+.brand__mark .brand-mark { width: 25px; height: 25px; }
 
 .brand__eyebrow {
   color: var(--color-primary);
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: var(--tracking-caps);
   line-height: 1.2;
 }
 
@@ -74,7 +75,7 @@
   gap: 6px;
   padding: 7px 10px;
   color: var(--text-secondary);
-  background: rgba(15, 23, 42, 0.04);
+  background: var(--gray-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
@@ -85,7 +86,7 @@
 
 .top-bar__btn:hover {
   color: var(--text-primary);
-  background: rgba(15, 23, 42, 0.08);
+  background: var(--gray-3);
   border-color: var(--border-strong);
 }
 
@@ -99,9 +100,9 @@
 
 .section-heading__eyebrow {
   color: var(--color-primary);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
 }
 
@@ -124,7 +125,7 @@
   max-width: calc(100vw - 32px);
   padding: 10px 16px;
   color: var(--text-on-primary);
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 19, 25, 0.94);
   border-radius: var(--radius-full);
   box-shadow: var(--shadow-md);
   font-size: var(--text-sm);
@@ -153,7 +154,7 @@
 .loading__spinner {
   width: 24px;
   height: 24px;
-  border: 2px solid rgba(15, 23, 42, 0.08);
+  border: 2px solid var(--gray-3);
   border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 800ms linear infinite;

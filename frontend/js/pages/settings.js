@@ -1,7 +1,8 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.5-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.5-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.5-20261226";
+import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.6-20261226";
+import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.6-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.6-20261226";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
@@ -17,9 +18,9 @@ function escapeAttr(s) {
 function renderShell(user) {
   return `
     <div class="top-bar">
-      <div class="top-bar__title"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>设置</span></div>
+      <div class="top-bar__title">${icon("settings")}<span>设置</span></div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./index.html" aria-label="返回首页"><i class="fa-solid fa-house" aria-hidden="true"></i><span>首页</span></a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("house")}<span>首页</span></a>
       </div>
     </div>
     <main class="settings">
@@ -31,7 +32,7 @@ function renderShell(user) {
           <textarea id="import-text" class="import-textarea" rows="6" placeholder="粘贴剧本原文…"></textarea>
           <div class="import-actions">
             <label class="settings__btn settings__btn--file" for="import-file">
-              <i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>读取文件</span>
+              ${icon("folder-open")}<span>读取文件</span>
             </label>
             <input type="file" id="import-file" accept=".txt,.md,text/plain,text/markdown" hidden>
             <button class="settings__btn" id="import-parse" type="button">解析</button>
@@ -417,6 +418,7 @@ async function init() {
   const user = await ensureAuthed();
   if (!user) return;
   $app.innerHTML = renderShell(user);
+  bindIconFeedback();
   await checkHealth();
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("logout-btn").addEventListener("click", async () => {
