@@ -1,8 +1,8 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.18-20261226";
-import { icon, brandMark } from "../icons.js?v=v0.0.18-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.18-20261226";
-import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.18-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.17-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.17-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.17-20261226";
+import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.17-20261226";
 
 const $app = document.getElementById("app");
 
@@ -43,33 +43,20 @@ function renderShell() {
   `;
 }
 
-function renderCase(c, i) {
+function renderCase(c) {
   const diffClass = `case-card__difficulty case-card__difficulty--${c.difficulty}`;
-  const num = String(i + 1).padStart(2, "0");
-  const names = (c.npc_names || []).slice(0, 2);
-  const avatars = names
-    .map((n, k) => `<span class="case-card__avatar case-card__avatar--${k}">${escapeHtml(String(n).slice(0, 1))}</span>`)
-    .join("");
-  const roles = names.map(escapeHtml).join(" · ");
-  const tags = (c.tags || []).slice(0, 3).map((t) => `#${escapeHtml(t)}`).join("  ");
   return `
     <a class="case-card" href="#" data-case-id="${escapeHtml(c.case_id)}">
-      <span class="case-card__glow" aria-hidden="true"></span>
-      <div class="case-card__top">
-        <span class="case-card__index" aria-hidden="true">${num}</span>
-        <span class="${diffClass}">${escapeHtml(c.difficulty_label)}</span>
+      <div class="case-card__header">
+        <div class="case-card__title">${escapeHtml(c.title)}</div>
+        <div class="${diffClass}">${escapeHtml(c.difficulty_label)}</div>
       </div>
-      <div class="case-card__eyebrow">CASE ${num} · 约 ${escapeHtml(c.estimated_minutes)} 分钟</div>
-      <div class="case-card__title">${escapeHtml(c.title)}</div>
       <div class="case-card__summary">${escapeHtml(c.summary)}</div>
-      ${tags ? `<div class="case-card__tags">${tags}</div>` : ""}
-      <div class="case-card__foot">
-        <div class="case-card__proof">
-          <span class="case-card__avatars" aria-hidden="true">${avatars}</span>
-          <span class="case-card__roles">${roles}</span>
-        </div>
-        <span class="case-card__cta">开始调解${icon("arrow-right", { size: 15 })}</span>
+      <div class="case-card__meta">
+        <span class="case-card__meta-item">${icon("clock")} 约 ${escapeHtml(c.estimated_minutes)} 分钟</span>
+        ${(c.tags || []).map(t => `<span class="case-card__tag">${escapeHtml(t)}</span>`).join("")}
       </div>
+      <div class="case-card__npcs">${icon("users-round")}参与角色：${(c.npc_names || []).map(escapeHtml).join("、")}</div>
     </a>
   `;
 }
