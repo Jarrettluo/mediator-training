@@ -11,17 +11,17 @@
 .home-hero {
   position: relative;
   overflow: hidden;
-  padding: 26px 22px;
-  margin-bottom: 30px;
-  color: var(--text-on-primary);
-  background: var(--color-primary);
+  padding: 24px 20px;
+  margin-bottom: 24px;
+  color: var(--text-primary);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
 }
 
 .home-hero__eyebrow {
   position: relative;
   z-index: 1;
-  color: #EFF5FF;
+  color: var(--text-muted);
   font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: var(--tracking-caps);
@@ -43,7 +43,7 @@
   z-index: 1;
   max-width: 360px;
   margin-top: 12px;
-  color: #F3F8FF;
+  color: var(--text-secondary);
   font-size: var(--text-sm);
   line-height: 1.7;
 }
@@ -60,17 +60,13 @@
   color: inherit;
   text-decoration: none;
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  transition: 180ms ease;
+  transition: background 160ms ease;
 }
 
-.case-card:hover {
-  border-color: rgba(34, 95, 255, 0.34);
-  transform: translateY(-2px);
-}
+.case-card:hover { background: #FCFCFC; }
 
-.case-card:active { transform: translateY(0); }
+.case-card:active { background: var(--bg-secondary); }
 
 .case-card__header {
   display: flex;
@@ -89,27 +85,19 @@
 
 .case-card__difficulty {
   padding: 4px 8px;
-  color: var(--color-primary-ink);
-  background: var(--color-primary-soft);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
   border-radius: var(--radius-full);
   font-size: var(--text-2xs);
   font-weight: 500;
   white-space: nowrap;
 }
 
-.case-card__difficulty--beginner {
-  color: var(--color-consumer-ink);
-  background: var(--color-consumer-soft);
-}
-
-.case-card__difficulty--intermediate {
-  color: var(--color-operator-ink);
-  background: var(--color-warning-soft);
-}
-
+.case-card__difficulty--beginner,
+.case-card__difficulty--intermediate,
 .case-card__difficulty--advanced {
-  color: var(--color-mic);
-  background: var(--color-mic-soft);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
 }
 
 .case-card__summary {
@@ -131,7 +119,6 @@
 .case-card__tag {
   padding: 4px 8px;
   background: var(--bg-secondary);
-  border: 1px solid var(--border-subtle);
   border-radius: 6px;
 }
 
@@ -139,7 +126,6 @@
   margin-top: 12px;
   padding-top: 12px;
   color: var(--text-secondary);
-  border-top: 1px solid var(--border-subtle);
   font-size: var(--text-xs);
 }
 

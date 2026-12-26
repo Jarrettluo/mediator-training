@@ -22,16 +22,11 @@ kubai-icon.icon > svg {
   display: block;
 }
 
-/* 顶栏标题图标：34px 柔底方块（size 属性给 20px，padding 补到 34） */
+/* 顶栏标题图标：不加底色不加框，就是一束细线（极简） */
 .top-bar__title > kubai-icon.icon {
-  width: 34px !important;
-  height: 34px !important;
-  padding: 7px;
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  border: 1px solid rgba(34, 95, 255, 0.16);
-  border-radius: 11px;
-  box-sizing: border-box;
+  width: 22px !important;
+  height: 22px !important;
+  color: var(--text-primary);
 }
 
 /* 品牌标志（js/icons.js 的 brandMark）基础样式，外框由各页的 .brand-icon / .brand__mark 决定 */

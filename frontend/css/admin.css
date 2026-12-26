@@ -23,7 +23,6 @@
   gap: 6px;
   padding: 4px;
   background: var(--bg-secondary);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
@@ -43,9 +42,8 @@
 }
 
 .admin-tab.is-active {
-  color: var(--color-primary-ink);
+  color: var(--text-primary);
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
 }
 
 .admin-tab__count {
@@ -72,14 +70,11 @@
   padding: 12px 6px;
   text-align: center;
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
 .stat-tile__num { font-size: var(--text-lg); font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .stat-tile__label { margin-top: 2px; font-size: var(--text-xs); color: var(--text-muted); }
-.stat-tile--admin .stat-tile__num { color: var(--color-primary); }
-.stat-tile--mediator .stat-tile__num { color: var(--color-consumer); }
 .stat-tile--disabled .stat-tile__num { color: var(--color-mic); }
 
 /* 搜索 + 筛选 */
@@ -91,7 +86,6 @@
   gap: 8px;
   padding: 11px 12px;
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
@@ -126,13 +120,11 @@
   font-weight: 500;
   color: var(--text-secondary);
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
 }
 
 .filter-chip.is-active {
-  color: var(--color-primary-ink);
+  color: var(--text-primary);
   background: var(--color-primary-soft);
-  border-color: rgba(34, 95, 255, 0.28);
 }
 
 /* 用户列表 */
@@ -145,7 +137,6 @@
   gap: 12px;
   padding: 14px;
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   text-align: left;
 }
@@ -191,10 +182,10 @@
   font-weight: 500;
 }
 
-.badge--admin { color: var(--color-primary-ink); background: var(--color-primary-soft); }
-.badge--mediator { color: var(--color-consumer-ink); background: var(--color-consumer-soft); }
+.badge--admin { color: var(--text-secondary); background: var(--bg-secondary); }
+.badge--mediator { color: var(--text-secondary); background: var(--bg-secondary); }
 .badge--disabled { color: var(--color-mic); background: var(--color-mic-soft); }
-.badge--active { color: var(--color-consumer-ink); background: var(--color-consumer-soft); }
+.badge--active { color: var(--text-secondary); background: var(--bg-secondary); }
 .badge--self { color: var(--color-evaluator); background: var(--color-evaluator-soft); }
 
 /* 案例历史（用户下拉 + 排序） */
@@ -217,7 +208,7 @@
   font-size: var(--text-sm);
   color: var(--text-primary);
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  border: none;
   border-radius: var(--radius-md);
 }
 

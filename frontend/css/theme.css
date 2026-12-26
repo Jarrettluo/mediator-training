@@ -93,17 +93,18 @@
   --score-none-soft: #EEF2F7;
 
   /* ---------- 底 / 边框 / 文字 ---------- */
-  --bg-primary: var(--blue-1);
-  --bg-secondary: var(--gray-2);
+  /* 页面底：中性灰（不带蓝），白卡片直接浮在上面，不靠描边也不靠阴影 —— 极简版式 */
+  --bg-primary: #F7F7F7;
+  --bg-secondary: #F0F0F1;
   --bg-card: #FFFFFF;
   --bg-elevated: #FFFFFF;
-  --bg-overlay: rgba(15, 19, 25, 0.46);
-  --border-subtle: var(--gray-3);
-  --border-strong: var(--gray-4);
+  --bg-overlay: rgba(15, 17, 20, 0.46);
+  --border-subtle: #E8E8E9;
+  --border-strong: #D8D8DA;
 
-  --text-primary: var(--gray-12);
-  --text-secondary: var(--gray-10);
-  --text-muted: #626B78;
+  --text-primary: #111214;
+  --text-secondary: #3C3E42;
+  --text-muted: #6B6D72;
   --text-on-primary: #FFFFFF;
   --text-placeholder: #98A2B0;
 

@@ -13,7 +13,6 @@
 .settings__group {
   padding: 17px;
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
@@ -31,7 +30,6 @@
   justify-content: space-between;
   gap: var(--space-md);
   padding: 9px 0;
-  border-top: 1px solid var(--border-subtle);
   font-size: var(--text-sm);
 }
 
@@ -67,8 +65,8 @@
   min-height: 110px;
   padding: 10px 12px;
   color: var(--text-primary);
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   font-family: inherit;
@@ -90,14 +88,12 @@
   gap: 12px;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px dashed var(--border-subtle);
 }
 .import-preview__head { font-weight: 600; color: var(--text-primary); font-size: var(--text-sm); }
 
 .import-npc {
   padding: 12px;
   background: var(--bg-primary);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
@@ -114,7 +110,7 @@
   padding: 8px 10px;
   color: var(--text-primary);
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   font-family: inherit;
@@ -135,7 +131,6 @@
 .settings__disclaimer {
   margin: 12px 0 0;
   padding-top: 10px;
-  border-top: 1px solid var(--border-subtle);
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
@@ -153,7 +148,6 @@
   gap: var(--space-sm);
   padding: 12px;
   background: var(--bg-primary);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
 }
 .case-list__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
@@ -236,7 +230,6 @@
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
   background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
   text-align: left;
 }
 .settings-modal__title {
@@ -278,7 +271,6 @@
   margin-bottom: 14px;
   padding: 10px 12px;
   background: var(--bg-primary);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
 }
 .case-view__row {
@@ -299,7 +291,6 @@
   padding: 10px 12px;
   margin-bottom: 8px;
   background: var(--bg-primary);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
 }
 .case-view__npc:last-child { margin-bottom: 0; }
