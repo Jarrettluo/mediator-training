@@ -1,6 +1,6 @@
 // 前端登录守卫：页面 init 开头 await ensureAuthed() / requireAdmin()，未登录或无权限跳走。
 // 返回当前登录用户对象 {uid, phone, nickname, role}，供页面取 role/uid/昵称。
-import { getMe } from "./api.js?v=v0.0.15-20261226";
+import { getMe } from "./api.js?v=v0.0.16-20261226";
 
 // 已登录返回用户对象（truthy），否则跳 login.html 并返回 null。
 export async function ensureAuthed() {

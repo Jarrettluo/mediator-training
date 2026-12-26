@@ -1,8 +1,8 @@
 // 登录页逻辑：表单校验 → POST /api/auth/login → 成功跳首页
-import { login } from "../api.js?v=v0.0.15-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.15-20261226";
-import { brandMark, setIcon } from "../icons.js?v=v0.0.15-20261226";
-import { toast, setBusy } from "../ui.js?v=v0.0.15-20261226";
+import { login } from "../api.js?v=v0.0.16-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.16-20261226";
+import { brandMark, setIcon } from "../icons.js?v=v0.0.16-20261226";
+import { toast, setBusy } from "../ui.js?v=v0.0.16-20261226";
 
 // 版本页脚(单一来源 version.js,避免与设置页漂移)；「关于软件」链接就在同一行右侧
 document.getElementById("footerVer").textContent = APP_VERSION;
@@ -67,7 +67,7 @@ async function doLogin() {
   if (/^[\d\s-]+$/.test(account)) account = account.replace(/[\s-]/g, ""); // 纯数字输入：剔掉空格/连字符
   const password = $("password").value;
 
-  if (!account) { fieldError("phone", "请输入手机号或管理员账号"); return; }
+  if (!account) { fieldError("phone", "请输入手机号或账号"); return; }
   // 纯数字须为 11 位手机号；含字母的视为管理员账号名，直接提交（由后端校验）
   if (/^\d+$/.test(account) && !/^1\d{10}$/.test(account)) { fieldError("phone", "手机号应为 11 位"); return; }
   if (!password) { fieldError("password", "请输入密码"); return; }
