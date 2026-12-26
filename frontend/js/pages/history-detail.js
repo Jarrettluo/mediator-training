@@ -1,8 +1,8 @@
-import { getHistory } from "../api.js?v=v0.0.6-20261226";
-import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.6-20261226";
-import { clampScore, reviewBadge } from "../score.js?v=v0.0.6-20261226";
-import { formatUtcTimestamp } from "../time.js?v=v0.0.6-20261226";
+import { getHistory } from "../api.js?v=v0.0.7-20261226";
+import { icon } from "../icons.js?v=v0.0.7-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
+import { clampScore, reviewBadge } from "../score.js?v=v0.0.7-20261226";
+import { formatUtcTimestamp } from "../time.js?v=v0.0.7-20261226";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -20,10 +20,10 @@ const roleLabels = {
 function renderHeader() {
   return `
     <div class="top-bar">
-      <div class="top-bar__title">${icon("file-text")}<span>训练详情</span></div>
+      <div class="top-bar__title">${icon("file-text", { size: 20 })}<span>训练详情</span></div>
       <div class="top-bar__actions">
         <a class="top-bar__btn" href="./history.html" aria-label="返回历史">${icon("history")}<span>历史</span></a>
-        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("house")}<span>首页</span></a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("home")}<span>首页</span></a>
       </div>
     </div>
   `;
@@ -150,7 +150,6 @@ function scheduleReviewPoll() {
 async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
-  bindIconFeedback();
   if (!sessionId) {
     $app.innerHTML = `${renderHeader()}<div class="loading">缺少 session_id</div>`;
     return;

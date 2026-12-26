@@ -1,7 +1,7 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.6-20261226";
-import { icon, brandMark, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.6-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.7-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.7-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
 
 const $app = document.getElementById("app");
 
@@ -9,7 +9,7 @@ function renderShell() {
   return `
     <div class="top-bar">
       <div class="brand">
-        <span class="brand__mark" aria-hidden="true">${brandMark({ size: 30 })}</span>
+        <span class="brand__mark" aria-hidden="true">${brandMark({ size: 24 })}</span>
         <div>
           <div class="brand__eyebrow">MEDIATION LAB</div>
           <div class="brand__name">调解员训练</div>
@@ -69,7 +69,6 @@ async function init() {
   const ok = await ensureAuthed();
   if (!ok) return;
   $app.innerHTML = renderShell();
-  bindIconFeedback();
   try {
     const cases = await listCases();
     const $list = document.getElementById("case-list");

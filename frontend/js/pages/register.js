@@ -1,13 +1,12 @@
 // 注册页逻辑：表单校验 → POST /api/auth/register → 成功自动登录跳转 index.html
-import { register } from "../api.js?v=v0.0.6-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.6-20261226";
-import { brandMark, setIcon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { register } from "../api.js?v=v0.0.7-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.7-20261226";
+import { brandMark, setIcon } from "../icons.js?v=v0.0.7-20261226";
 
 document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
 
-// 品牌标志「声·光」+ 图标点击动效
+// 品牌标志（Kubai speech）
 document.getElementById("brandIcon").innerHTML = brandMark({ size: 32 });
-bindIconFeedback();
 
 const $ = (id) => document.getElementById(id);
 const $toast = $("toast");

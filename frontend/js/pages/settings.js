@@ -1,8 +1,8 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.6-20261226";
-import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.6-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.6-20261226";
+import { logout, parseCase, createCase, listCases, getCase, deleteCase, health } from "../api.js?v=v0.0.7-20261226";
+import { icon } from "../icons.js?v=v0.0.7-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.7-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.7-20261226";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
@@ -18,9 +18,9 @@ function escapeAttr(s) {
 function renderShell(user) {
   return `
     <div class="top-bar">
-      <div class="top-bar__title">${icon("settings")}<span>设置</span></div>
+      <div class="top-bar__title">${icon("settings", { size: 20 })}<span>设置</span></div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("house")}<span>首页</span></a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("home")}<span>首页</span></a>
       </div>
     </div>
     <main class="settings">
@@ -418,7 +418,6 @@ async function init() {
   const user = await ensureAuthed();
   if (!user) return;
   $app.innerHTML = renderShell(user);
-  bindIconFeedback();
   await checkHealth();
   document.getElementById("clear-cache").addEventListener("click", clearCache);
   document.getElementById("logout-btn").addEventListener("click", async () => {

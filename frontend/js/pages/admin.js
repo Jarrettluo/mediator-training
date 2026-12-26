@@ -1,9 +1,9 @@
 // 管理中心：两个标签页 —— 用户管理 + 案例历史。
 // 用户列表/详情动作走 /api/users*；案例历史走 /api/history（支持按用户过滤 + 排序）。
 // 渲染工具集中 ../users.js，与用户详情页共用同一套卡片样式。
-import { listUsers, listHistory } from "../api.js?v=v0.0.6-20261226";
-import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.6-20261226";
+import { listUsers, listHistory } from "../api.js?v=v0.0.7-20261226";
+import { icon } from "../icons.js?v=v0.0.7-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.7-20261226";
 import {
   escapeHtml,
   maskPhone,
@@ -11,7 +11,7 @@ import {
   avatarIndex,
   relTime,
   historyCardHtml,
-} from "../users.js?v=v0.0.6-20261226";
+} from "../users.js?v=v0.0.7-20261226";
 
 const $app = document.getElementById("app");
 
@@ -20,9 +20,9 @@ const $app = document.getElementById("app");
 function renderShell() {
   return `
     <div class="top-bar">
-      <div class="top-bar__title">${icon("shield-user")}<span>管理中心</span></div>
+      <div class="top-bar__title">${icon("shield-user", { size: 20 })}<span>管理中心</span></div>
       <div class="top-bar__actions">
-        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("house")}<span>首页</span></a>
+        <a class="top-bar__btn" href="./index.html" aria-label="返回首页">${icon("home")}<span>首页</span></a>
       </div>
     </div>
     <main class="admin">
@@ -226,7 +226,6 @@ async function init() {
   if (!me) return;
   state.selfUid = me.uid;
   $app.innerHTML = renderShell();
-  bindIconFeedback();
   document.getElementById("view-users").innerHTML = viewUsersHtml();
   document.getElementById("view-history").innerHTML = viewHistoryHtml();
 

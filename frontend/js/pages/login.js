@@ -1,14 +1,13 @@
 // 登录页逻辑：表单校验 → POST /api/auth/login → 成功跳首页
-import { login } from "../api.js?v=v0.0.6-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.6-20261226";
-import { brandMark, setIcon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
+import { login } from "../api.js?v=v0.0.7-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.7-20261226";
+import { brandMark, setIcon } from "../icons.js?v=v0.0.7-20261226";
 
 // 版本页脚(单一来源 version.js,避免与设置页漂移)
 document.querySelector(".footer-note").textContent = `${APP_VERSION} · 仅用于模拟训练`;
 
-// 品牌标志「声·光」+ 图标点击动效
+// 品牌标志（Kubai speech）
 document.getElementById("brandIcon").innerHTML = brandMark({ size: 32 });
-bindIconFeedback();
 
 const $ = (id) => document.getElementById(id);
 const $toast = $("toast");

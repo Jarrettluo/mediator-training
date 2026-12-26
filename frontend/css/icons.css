@@ -1,89 +1,32 @@
-/* 图标系统 —— Lucide 线条图标的内联 SVG 与点击动效。
+/* 图标系统 —— Kubai Icons（line 线稿）的尺寸/对齐。
  *
- * 设计：图标是「笔画」，颜色跟文字走（currentColor）；尺寸跟字号走（1em）。
- * 动效两层：
- *   1. 按下即反馈（:active）—— 缩放 0.86，让指尖有「按到了」的实感。
- *   2. 松手后播一次对应图标的微动作（.is-pop）—— 每个图标有自己的动作方向。
- * 无动画偏好（prefers-reduced-motion）下全部关掉。
+ * 图标本体是 <kubai-icon> web component（见 js/icons.js + assets/kubai/）：
+ * 运行时自己把 SVG 画进去、自己管悬停/点按动效、自己响应 prefers-reduced-motion，
+ * 所以这里只管「摆在哪、怎么对齐」，不再写 keyframes。
+ *
+ * 注意：kubai-icon 会把 size 属性写成行内 width/height（px），
+ * 所以尺寸用 size 属性控制，CSS 里不要再写 width/height（会被行内样式压掉）。
  */
 
-.icon {
-  width: 1em;
-  height: 1em;
-  display: inline-block;
-  vertical-align: -0.14em;
+/* 默认：颜色跟文字走，基线与中文对齐 */
+kubai-icon.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   color: inherit;
-  transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 120ms ease;
-  transform-origin: center;
-  will-change: transform;
-  overflow: visible;
+  vertical-align: -0.16em;
 }
 
-/* 按下：缩一下，给即时触感 */
-.icon:active,
-button:active .icon,
-a:active .icon {
-  transform: scale(0.86);
-}
-
-/* 松手后的一次性动作（由 js/icons.js 加 .is-pop，animationend 移除） */
-.icon.is-pop {
-  animation: icon-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes icon-pop {
-  0%   { transform: scale(0.86); }
-  55%  { transform: scale(1.14); }
-  100% { transform: scale(1); }
-}
-
-/* 各图标的专属动作：转的转、跳的跳、摆的摆 */
-.icon--settings.is-pop       { animation: icon-spin 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--history.is-pop        { animation: icon-turn 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--arrow-left.is-pop     { animation: icon-slide-left 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--arrow-up.is-pop       { animation: icon-slide-up 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--arrow-down.is-pop     { animation: icon-slide-down 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--chevron-right.is-pop  { animation: icon-slide-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--trash-2.is-pop        { animation: icon-shake 420ms ease both; }
-.icon--ban.is-pop            { animation: icon-shake 420ms ease both; }
-.icon--eye.is-pop,
-.icon--eye-off.is-pop        { animation: icon-blink 420ms ease both; }
-.icon--house.is-pop          { animation: icon-bounce 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--search.is-pop         { animation: icon-nudge 380ms ease both; }
-.icon--key.is-pop            { animation: icon-turn 480ms ease both; }
-.icon--clock.is-pop          { animation: icon-turn 520ms ease both; }
-.icon--users.is-pop,
-.icon--users-round.is-pop    { animation: icon-bounce 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.icon--medal.is-pop          { animation: icon-swing 560ms ease both; }
-.icon--triangle-alert.is-pop { animation: icon-shake 420ms ease both; }
-
-@keyframes icon-spin { to { transform: rotate(180deg); } }
-@keyframes icon-turn { 0% { transform: rotate(0); } 45% { transform: rotate(-165deg); } 100% { transform: rotate(0); } }
-@keyframes icon-slide-left { 40% { transform: translateX(-0.18em); } }
-@keyframes icon-slide-right { 40% { transform: translateX(0.18em); } }
-@keyframes icon-slide-up { 40% { transform: translateY(-0.16em); } }
-@keyframes icon-slide-down { 40% { transform: translateY(0.16em); } }
-@keyframes icon-shake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 60% { transform: rotate(7deg); } }
-@keyframes icon-blink { 0%,100% { transform: scaleY(1); } 45% { transform: scaleY(0.35); } }
-@keyframes icon-bounce { 0% { transform: translateY(0); } 45% { transform: translateY(-0.14em); } 100% { transform: translateY(0); } }
-@keyframes icon-nudge { 45% { transform: translateX(0.1em) rotate(-6deg); } }
-@keyframes icon-swing { 0%,100% { transform: rotate(0); } 30% { transform: rotate(-14deg); } 65% { transform: rotate(8deg); } }
-
-/* 品牌标志「声·光」：不是 UI 图标，不做点击动效，只锁比例（禁止被 flex 压扁） */
-.brand-mark {
+kubai-icon.icon > svg {
   display: block;
-  flex: 0 0 auto;
-  aspect-ratio: 1;
 }
 
-/* 顶栏/品牌位里的图标做成「色块托底」的样式（原 FA 时代用 .brand__mark 容器） */
-.top-bar__title > .icon,
-.top-bar__title > .brand-mark {
-  width: 34px;
-  height: 34px;
-  padding: 8px;
-  flex: 0 0 34px;
+/* 顶栏标题图标：34px 柔底方块（size 属性给 20px，padding 补到 34） */
+.top-bar__title > kubai-icon.icon {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 7px;
   color: var(--color-primary);
   background: var(--color-primary-soft);
   border: 1px solid rgba(34, 95, 255, 0.16);
@@ -91,10 +34,12 @@ a:active .icon {
   box-sizing: border-box;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .icon,
-  .icon.is-pop,
-  .icon:active,
-  button:active .icon,
-  a:active .icon { animation: none !important; transition: none !important; transform: none !important; }
+/* 品牌标志（js/icons.js 的 brandMark）基础样式，外框由各页的 .brand-icon / .brand__mark 决定 */
+kubai-icon.brand-mark {
+  display: block;
+  flex: 0 0 auto;
+}
+
+kubai-icon.brand-mark > svg {
+  display: block;
 }

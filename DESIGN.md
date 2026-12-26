@@ -1,14 +1,15 @@
 # DESIGN.md —— 调解员训练系统 视觉规范
 
-版本 v0.0.6 · 2026-12-26 · 与 `frontend/css/theme.css` 的 token 一一对应。
+版本 v0.0.7 · 2026-12-26 · 与 `frontend/css/theme.css` 的 token 一一对应。
 改设计先改这份文档，再改 token，不要在页面里写死色值/字号。
 
 ---
 
 ## 1. 品牌
 
-- **标志**：「声·光 / Voice & Spark」——三根圆头声纹柱（对话）+ 右上角一颗四芒光点（AI）。
-  三根柱高度 66/116/92 形成节奏，光点缺席的那四分之一把"第四根柱"化成光。
+- **标志**：Kubai `speech`——一张侧脸 + 两道声波（开口说话 / 语音训练），
+  放在 `#225FFF` 圆角方块里出白线（favicon / PWA 图标 / 登录页白盒 / 顶栏白盒都是它）。
+  和 UI 图标同一套线条语言，不再是另画一个图形。
 - **主题色**：电光蓝 `#225FFF`（B9）。
 - **字号锁定**：全站 px，`text-size-adjust:100% !important` + `js/font-lock.js`
   （行内 `!important` / MutationObserver / 1s interval / `WeixinJSBridge.setFontSizeCallback(0)`）。
@@ -55,17 +56,20 @@
 不再请求 Google Fonts（国内会卡）；数字用 Inter 自带 tabular 支持：
 `font-variant-numeric: tabular-nums`（评分、统计数字）。
 
-**字重 4 档**：400 正文 · 500 强调 · 600 标签/按钮 · 700 标题。**不用 800**（微信下会糊）。
+**字重 3 档（宁轻勿重）**：**400 正文**（绝大多数文字）· **500 标签/按钮/眉标/元信息** ·
+**600 标题**（仅 h1/h2/h3、卡片标题、数字）。
+**不用 700，不用 800** —— 中文在微信里 700 会糊成一片，标题靠字号+字距区分而不是靠加粗。
+加粗只留给「一眼要跳出来」的那几处，其余一律 400。
 
 **字号 7 档（全部 px）**：
 
 | token | 值 | 用途 |
 |---|---|---|
-| `--text-2xl` | 30px | 品牌名 / 登录页主标题（700，字距 -0.02em）|
+| `--text-2xl` | 30px | 品牌名 / 登录页主标题（600，字距 -0.02em）|
 | `--text-xl` | 24px | 页面大标题（首页 hero，clamp(24px, 6.6vw, 30px)）|
-| `--text-lg` | 19px | 卡片标题 / 弹窗标题（700）|
+| `--text-lg` | 19px | 卡片标题 / 弹窗标题（600）|
 | `--text-md` | 15px | **正文基准**：段落、输入框、对话气泡、顶栏标题 |
-| `--text-sm` | 13px | 次要正文 / 说明 / 按钮小字 |
+| `--text-sm` | 13px | 次要正文 / 说明 / 按钮小字（400 / 500）|
 | `--text-xs` | 12px | 元信息、标签、徽章、时间 |
 | `--text-2xs` | 11px | 全大写眉标（配 `letter-spacing: 0.14em`）|
 
@@ -85,63 +89,58 @@
 
 ## 5. 图标系统
 
-**不再用 Font Awesome**（图标字体没法逐图标做动效，且 CDN 在国内慢）。
-改用 **Lucide（ISC）内联 SVG**：`frontend/js/icons.js` 里 30 枚图标 path，
-`icon(name, { size, cls, label })` 产出：
+**Kubai Icons（MIT）line 线稿，自托管在 `frontend/assets/kubai/`，运行时是 web component。**
 
-```html
-<svg class="icon icon--settings" viewBox="0 0 24 24" fill="none"
-     stroke="currentColor" stroke-width="1.75" stroke-linecap="round">…</svg>
+- 为什么换：Font Awesome 是图标字体做不到逐图标动效；Lucide 是自己写 keyframes，动作是「通用回弹」。
+  Kubai 每个图标自带两帧动作（天平摆动、信封拆开、文件夹翻开、眼睛眨、齿轮转…），
+  运行时 30KB、图标按需 `import()`、**零 CDN 请求**，MIT 图标协议可商用。
+- 用法（`frontend/js/icons.js`）：
+
+```js
+import { icon, setIcon, brandMark } from "../icons.js";
+html = `<button>${icon("settings")}设置</button>`;
+setIcon($("eyeIcon"), visible ? "eye-off" : "eye");   // 换图形
+brandMark({ size: 32 });                              // 品牌标志（= speech）
 ```
 
-- 尺寸 **1em**（跟随所在文字大小），需要固定尺寸时传 `size`（px）。
-- 颜色 `currentColor`，永远跟文字走。
-- `stroke-width: 1.75`（比 Lucide 默认 2 更轻，中文正文里不抢）。
-- 顶栏标题图标自动套「34px 柔底方块」（`css/icons.css` 里 `.top-bar__title > .icon`）。
-- 动态换图标用 `setIcon(el, name)`（保持元素与动效绑定），如密码可见切换。
-- 品牌标志用 `brandMark({ size, tone: "color" | "mono" })`，不是 UI 图标、无点击动效。
+产出 `<kubai-icon class="icon icon--settings" name="settings" icon-style="line" size="16" trigger="auto">`。
 
-### 点击反馈（`css/icons.css` + `js/icons.js`）
-
-1. **按下即缩**：`.icon:active` / `button:active .icon` / `a:active .icon` → `scale(0.86)`，120ms。
-2. **松手播一次专属动作**：`pointerdown` 时给图标加 `.is-pop`，`animationend` 移除；
-   每个图标有自己的动作：
-
-| 图标 | 动作 | 语义 |
-|---|---|---|
-| settings | `icon-spin` 转 180° | 打开设置 |
-| history / clock / key | `icon-turn` 倒带 -165° 再回 | 回溯 |
-| trash-2 / ban / triangle-alert | `icon-shake` ±9° | 不可 / 删除 |
-| house / users / users-round | `icon-bounce` 上跳 0.14em | 回到 / 人群 |
-| eye / eye-off | `icon-blink` scaleY 0.35 | 眨眼 |
-| search | `icon-nudge` 平移 0.1em 微转 | 找 |
-| medal | `icon-swing` ±14° | 奖章晃 |
-| arrow-* / chevron-right | `icon-slide-*` 位移 0.16–0.18em | 方向 |
-| 其余 | `icon-pop` 0.86 → 1.14 → 1 | 通用回弹 |
-
-3. 键盘触发（`click` 且 `detail === 0`）同样播。
-4. `prefers-reduced-motion: reduce` 下动画/过渡/变换全部 `none`。
+- **尺寸用 `size` 属性（px）**，不用 CSS 宽高（运行时会把 size 写成行内 width/height）。
+  默认 16；顶栏标题 20（外面套 34px 柔底方块）；评分条 16；小图标 13–15。
+- **颜色 `currentColor`**，跟文字走；`icon-style="line"` 线稿、笔画 2（Kubai 标准）。
+- **动效**：`trigger="auto"`（默认）= 悬停/点按它所在的按钮或链接就播；`trigger="hover"` = 只在自己身上；
+  `trigger="none"` = 纯装饰（品牌标志、静态图标）。移动端点按也会播 460ms。
+- `prefers-reduced-motion: reduce` 由 Kubai 运行时自己关掉。
+- 已收录 36 枚 line 模块（`assets/kubai/line/icons/`）：`speech scale headset mic audio-waveform
+  messages-square messages history settings home users users-round user shield-user search clock list-checks
+  key folder-open file-text trash chevron-right arrow-left arrow-up arrow-down ban lock-open lock eye eye-off
+  medal hourglass triangle-alert minus id-badge smartphone`。
+  加新图标：把 `/var/www/kubai-icons/cdn/line/icons/<name>.js` 拷进来即可（文件名即 name）。
+- **品牌标志**：`brandMark()` = Kubai `speech`，配色由容器给（白底蓝线 / 蓝底白线）。
+  favicon / PWA 图标由 `brand-v4/gen_appicon.py` 生成（`#225FFF` 圆角方块 + 白色 speech）。
 
 ## 6. 组件约定
 
 - **顶栏**：`min-height 68px`，`rgba(246,251,255,.72)` + `backdrop-filter: blur(24px) saturate(180%)`，
-  下边框 `--border-subtle`（不再用白色半透明边）。
+  下边框 `--border-subtle`；标题字重 500（不是 700）。
 - **卡片**：白底 + 1px `--border-subtle` + `--shadow-sm`；hover 边框变 `rgba(34,95,255,.32)`，
   上移 1–2px；active 回位。
 - **主按钮**：`#225FFF` 填充，白字，50px 高，`--shadow-glow`；按下 `#1953F4` + 下移 1px。
 - **输入框**：`--gray-2` 填充、无边框、圆角 10px；聚焦变白底 + 蓝色 1px 边 + `0 0 0 3px rgba(34,95,255,.14)` 环。
-- **徽章**：柔底 + `-ink` 字色，`--radius-full`，12px/600。
+- **徽章**：柔底 + `-ink` 字色，`--radius-full`，12px/500。
 - **头像 6 组渐变**：蓝 → 青 → 绿 → 琥珀 → 中蓝 → 灰蓝，**无紫无粉**。
 - **首页 hero**：`linear-gradient(135deg, #1953F4, #3D7AFF)`，白字 + `#E4EEFF` 眉标 / `#EFF5FF` 说明。
 
-## 7. 落地清单（本次改动）
+## 7. 落地清单（v0.0.7）
 
-- `css/theme.css`：色阶 + 语义 + 字号/行高/字重/字距 token + `@font-face`。
-- `css/icons.css`：图标基类、顶栏色块、各图标 keyframes、reduced-motion 关停。
-- `js/icons.js`：30 枚路径 + `icon()` / `setIcon()` / `bindIconFeedback()` / `brandMark()`。
-- 9 个页面：去掉 Font Awesome + Google Fonts 的 `<link>`，加 `css/icons.css`，统一 `v0.0.6-20261226`。
-- `css/login.css`：纸墨风 → 电光蓝（白底 + 蓝主按钮 + 填充式输入框 + 品牌标志）。
-- `css/*.css`：所有硬编码旧色值（`#2563eb` / `#6d28d9` / `#dc2626` / `rgba(15,23,42,…)`）换 token。
-- `assets/icons/`：新 favicon（ico / svg / 16 / 32 / 48）、`icon-180/192/512`、`maskable-512`。
-- `manifest.json`：`theme_color #225FFF`、`background_color #F6FBFF`、补 maskable 图标。
-- `service-worker.js`：缓存 `v2-041`，预缓存新增 `icons.css` / `icons.js` / 两个 woff2。
+- `css/theme.css`：色阶 + 语义 + 字号/行高/字重/字距 token + 自托管 `@font-face`。
+- `css/icons.css`：`kubai-icon.icon` 对齐、顶栏 34px 柔底方块（`!important` 压行内 size）。
+- `js/icons.js`：`icon()` / `setIcon()` / `brandMark()` + `BRAND_ICON`；`import "../assets/kubai/element.js"`。
+- `assets/kubai/`：`element.js`（30KB 运行时）+ `line/icons/*.js` 36 枚 + 两份 LICENSE。
+- 9 个页面：删 Font Awesome 与 Google Fonts 的 `<link>`，加 `css/icons.css`，统一 `v0.0.7-20261226`。
+- `css/login.css`：电光蓝登录页（白底卡片 + 填充式输入框 + 蓝主按钮 + speech 标志）。
+- `css/*.css`：全部字重下调（无 700/800；标题 600、标签 500、正文 400）。
+- `assets/icons/`：speech 应用图标 → favicon（ico/svg/16/32/48）、`icon-180/192/512`、`maskable-512`。
+- `manifest.json`：`theme_color #225FFF`、`background_color #F6FBFF`、maskable 图标。
+- `service-worker.js`：缓存 `v2-042`，预缓存加 `element.js` + `speech.js`。
+- 生成脚本：`brand-v4/gen_appicon.py`（改图标 / 换尺寸重跑一次即可）。

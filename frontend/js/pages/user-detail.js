@@ -1,10 +1,10 @@
 // 用户详情页：由 admin 用户列表跳入，?uid= 指定用户。
 // 数据来自 GET /api/users/{uid}；改角色/禁用走 PATCH /api/users/{uid}。
 // 案例历史卡片与渲染工具复用 ../users.js，与管理页/admin 保持一致。
-import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.6-20261226";
-import { icon, bindIconFeedback } from "../icons.js?v=v0.0.6-20261226";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.6-20261226";
-import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.6-20261226";
+import { getUser, patchUser, resetPassword } from "../api.js?v=v0.0.7-20261226";
+import { icon } from "../icons.js?v=v0.0.7-20261226";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.7-20261226";
+import { escapeHtml, maskPhone, avatarInitial, avatarIndex, historyCardHtml } from "../users.js?v=v0.0.7-20261226";
 
 const $app = document.getElementById("app");
 
@@ -43,7 +43,7 @@ function render() {
     <div class="top-bar">
       <div class="top-bar__title">
         <a class="ud-back" href="./admin.html" aria-label="返回用户管理">${icon("arrow-left")}</a>
-        ${icon("user")}<span>用户详情</span>
+        ${icon("user", { size: 20 })}<span>用户详情</span>
       </div>
       <div class="top-bar__actions">
         <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理">${icon("users")}<span>用户管理</span></a>
@@ -83,8 +83,6 @@ function render() {
       <div class="history-list">${historyHtml}</div>
     </main>
   `;
-
-  bindIconFeedback();
 
   if (!isSelf) {
     document.getElementById("act-role").addEventListener("click", () => doPatch({
@@ -147,7 +145,7 @@ async function load() {
   } catch (err) {
     $app.innerHTML = `
       <div class="top-bar">
-        <div class="top-bar__title">${icon("user")}<span>用户详情</span></div>
+        <div class="top-bar__title">${icon("user", { size: 20 })}<span>用户详情</span></div>
         <div class="top-bar__actions">
           <a class="top-bar__btn" href="./admin.html" aria-label="返回用户管理">${icon("users")}<span>用户管理</span></a>
         </div>
