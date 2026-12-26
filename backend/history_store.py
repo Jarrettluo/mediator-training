@@ -70,6 +70,12 @@ def get(session_id: str) -> Optional[dict]:
         case = conn.execute(
             "SELECT * FROM cases WHERE case_id = ?", (session["case_id"],)
         ).fetchone()
+        # 角色元信息(名字/身份/头像):对话记录要按「和谁说的」来分人,不是只标 消费者/经营者
+        npc_rows = conn.execute(
+            "SELECT npc_id, name, display_name, role_label, avatar FROM case_npcs "
+            "WHERE case_id = ? ORDER BY npc_id ASC",
+            (session["case_id"],),
+        ).fetchall()
     finally:
         conn.close()
 
@@ -89,6 +95,7 @@ def get(session_id: str) -> Optional[dict]:
         "difficulty_label": case["difficulty_label"] if case else None,
         "review": review,  # None 或 {status, score, dimensions, opinion, suggestions}
         "transcript": transcript,
+        "npcs": [dict(n) for n in npc_rows],  # [{npc_id,name,display_name,role_label,avatar}]
     }
 
 

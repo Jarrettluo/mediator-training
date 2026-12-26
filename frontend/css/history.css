@@ -157,32 +157,158 @@
   font-weight: 500;
 }
 
-.history-detail__transcript h2 {
+/* ---------- 对话记录：按「和谁说的」分线的聊天式回放 ---------- */
+
+.transcript__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
   margin-bottom: 14px;
+}
+
+.transcript__title {
   font-size: var(--text-md);
-}
-
-.transcript-detail-entry {
-  padding: 11px 12px;
-  margin-bottom: 9px;
+  font-weight: 600;
   color: var(--text-primary);
-  background: var(--bg-secondary);
-  border-left: 2px solid var(--border-strong);
-  border-radius: 6px;
-  font-size: var(--text-sm);
-  line-height: 1.6;
 }
 
-.transcript-detail-entry:last-child { margin-bottom: 0; }
-.transcript-detail-entry--mediator { border-left-color: var(--color-primary); background: var(--color-primary-soft); }
-.transcript-detail-entry--consumer { border-left-color: var(--color-consumer); background: var(--color-consumer-soft); }
-.transcript-detail-entry--operator { border-left-color: var(--color-operator); background: var(--color-operator-soft); }
-
-.transcript-detail-entry__meta {
-  margin-bottom: 4px;
+.transcript__sub {
+  margin-top: 3px;
   color: var(--text-muted);
   font-size: var(--text-xs);
 }
+
+.transcript__copy {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  color: var(--text-secondary);
+  background: var(--gray-2);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  transition: transform 110ms ease, background 160ms ease, color 160ms ease;
+}
+.transcript__copy:active { transform: scale(0.95); background: var(--gray-3); }
+.transcript__copy.is-copied { color: var(--color-primary-ink); background: var(--color-primary-soft); }
+
+/* 按对话对象筛选（只有多角色会话才出现） */
+.transcript__filters {
+  display: flex;
+  gap: 6px;
+  margin: -2px 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.transcript__filters::-webkit-scrollbar { display: none; }
+
+.transcript__filter {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  transition: transform 110ms ease, background 160ms ease;
+}
+.transcript__filter:active { transform: scale(0.95); }
+.transcript__filter.is-active {
+  color: var(--color-primary-ink);
+  background: var(--color-primary-soft);
+  border-color: rgba(34, 95, 255, 0.26);
+}
+
+.transcript__list { display: flex; flex-direction: column; gap: 14px; }
+
+/* 一条消息：NPC 靠左（带头像），调解员靠右（蓝气泡，一眼找到自己说的） */
+.transcript-detail-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.transcript-detail-entry--mediator { flex-direction: row-reverse; }
+
+.transcript-avatar {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-secondary);
+  background: var(--gray-2);
+  border-radius: 50%;
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.transcript-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.transcript-detail-entry--mediator .transcript-avatar { display: none; }
+
+.transcript-msg {
+  min-width: 0;
+  max-width: calc(100% - 40px);
+}
+.transcript-detail-entry--mediator .transcript-msg { max-width: 86%; }
+
+.transcript-msg__who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.transcript-detail-entry--mediator .transcript-msg__who { justify-content: flex-end; }
+
+.transcript-msg__role {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.transcript-msg__target {
+  padding: 1px 6px;
+  color: var(--color-primary-ink);
+  background: var(--color-primary-soft);
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.transcript-msg__text {
+  padding: 10px 13px;
+  color: var(--text-primary);
+  background: var(--gray-2);
+  border-radius: 14px;
+  border-top-left-radius: 6px;
+  font-size: var(--text-md);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.transcript-detail-entry--mediator .transcript-msg__text {
+  color: #FFFFFF;
+  background: var(--color-primary);
+  border-radius: 14px;
+  border-top-right-radius: 6px;
+}
+
+/* 一个角色连续说多句时，第二句起不再重复头像/名字，读起来像对话而不是弹幕 */
+.transcript-detail-entry--continued .transcript-avatar { visibility: hidden; }
+.transcript-detail-entry--continued .transcript-msg__who { display: none; }
 
 /* 详情页 - 案例简介(标题下的一行说明) */
 .history-detail__summary {

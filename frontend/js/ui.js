@@ -10,7 +10,7 @@
  *   setBusy(btn, true, "删除中…");
  */
 
-import { icon } from "./icons.js?v=v0.0.8-20261226";
+import { icon } from "./icons.js?v=v0.0.9-20261226";
 
 /* ============ toast ============ */
 

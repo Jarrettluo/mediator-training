@@ -70,7 +70,9 @@ def test_login_page_served_publicly():
     client = TestClient(app)
     r = client.get("/login.html")
     assert r.status_code == 200
-    assert "fa-scale-balanced" in r.text
+    # 品牌标志已从 Font Awesome 天平换成 Kubai speech（2026-12-26）
+    assert "brand-icon" in r.text
+    assert "kubai-icon" in r.text
 
 
 def test_protected_pages_redirect_to_login_when_unauthenticated():
