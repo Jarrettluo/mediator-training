@@ -8,7 +8,7 @@
 
 **消费纠纷调解技能训练 · AI 实时语音角色扮演 · 四维智能评分**
 
-[![Version](https://img.shields.io/badge/version-v0.0.22-225FFF?style=flat-square)](https://github.com/Jarrettluo/mediator-training)
+[![Version](https://img.shields.io/badge/version-v0.0.23-225FFF?style=flat-square)](https://github.com/Jarrettluo/mediator-training)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.10%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![PWA](https://img.shields.io/badge/PWA-可安装到手机-225FFF?style=flat-square)](#-手机安装)
 [![Tests](https://img.shields.io/badge/tests-175%20backend%20%2B%2077%20frontend-0B7A46?style=flat-square)](#-开发)
