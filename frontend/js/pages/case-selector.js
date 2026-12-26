@@ -1,10 +1,15 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.17-20261226";
-import { icon, brandMark } from "../icons.js?v=v0.0.17-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.17-20261226";
-import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.17-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.19-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.19-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.19-20261226";
+import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.19-20261226";
 
 const $app = document.getElementById("app");
+
+// hero 卡右上角的波形装饰（14 根竖条，高度错落）
+const WAVE_BARS = [7, 13, 21, 30, 17, 25, 34, 19, 11, 23, 31, 15, 9, 5]
+  .map((h) => `<i style="--h:${h}px"></i>`)
+  .join("");
 
 function renderShell() {
   return `
@@ -25,9 +30,18 @@ function renderShell() {
     </div>
     <main class="home-content">
       <section class="home-hero">
-        <div class="home-hero__eyebrow">AI REALTIME MEDIATION</div>
-        <h1 class="home-hero__title">在真实对话中，提升专业调解能力</h1>
+        <span class="home-hero__glow" aria-hidden="true"></span>
+        <div class="home-hero__top">
+          <div class="home-hero__eyebrow"><span class="home-hero__dot" aria-hidden="true"></span>AI REALTIME MEDIATION</div>
+          <span class="home-hero__wave" aria-hidden="true">${WAVE_BARS}</span>
+        </div>
+        <h1 class="home-hero__title">在<em>真实对话</em>中，提升专业调解能力</h1>
         <p class="home-hero__summary">选择案例，与消费者和经营者进行实时语音调解训练。</p>
+        <div class="home-hero__chips">
+          <span class="home-hero__chip">${icon("mic", { size: 13 })}实时语音</span>
+          <span class="home-hero__chip">${icon("users-round", { size: 13 })}双 AI 角色</span>
+          <span class="home-hero__chip">${icon("medal", { size: 13 })}四维评分</span>
+        </div>
       </section>
       <div class="section-heading">
         <div>

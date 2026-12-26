@@ -13,7 +13,7 @@
  * 纯装饰图标传 trigger="none"。prefers-reduced-motion 下 Kubai 会自己停下。
  */
 
-import "../assets/kubai/element.js?v=v0.0.18-20261226";
+import "../assets/kubai/element.js?v=v0.0.19-20261226";
 
 /** 应用标志用的图标名（Kubai 的 speech：人头像 + 两道声波 = 开口说话 / 语音训练）。 */
 export const BRAND_ICON = "speech";

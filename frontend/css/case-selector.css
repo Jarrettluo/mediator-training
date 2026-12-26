@@ -8,45 +8,157 @@
   padding: var(--space-6);
 }
 
+/* ============================================================
+   首页 hero 卡 —— 深色"海报"质感（页面浅灰底上唯一的深色块）
+   墨色渐变 + 电光蓝光晕 + 波形 + 大标题；只有这一块改，其余版面不动
+   ============================================================ */
 .home-hero {
   position: relative;
   overflow: hidden;
   padding: var(--space-4);
   margin-bottom: var(--space-4);
-  color: var(--text-primary);
-  background: var(--bg-card);
+  color: #FFFFFF;
+  background: #0F1218;
   border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  isolation: isolate;
+  box-shadow: 0 1px 2px rgba(11, 15, 24, 0.16);
+  /* 极淡颗粒（内联 SVG 噪点，不额外请求）+ 墨色渐变 */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E"),
+    linear-gradient(158deg, #12151B 0%, #181D26 48%, #0C0F15 100%);
+}
+
+/* 顶边一根淡蓝烫线 */
+.home-hero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(140, 178, 255, 0.5) 40%, rgba(255, 255, 255, 0) 100%);
+  z-index: 3;
+}
+
+/* 右上电光蓝光晕 —— 全卡唯一的彩色光源 */
+.home-hero__glow {
+  position: absolute;
+  top: -120px;
+  right: -80px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(34, 95, 255, 0.62) 0%, rgba(34, 95, 255, 0.2) 44%, rgba(34, 95, 255, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.home-hero__top,
+.home-hero__title,
+.home-hero__summary,
+.home-hero__chips {
+  position: relative;
+  z-index: 1;
+}
+
+.home-hero__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .home-hero__eyebrow {
-  position: relative;
-  z-index: 1;
-  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: rgba(160, 190, 255, 0.92);
   font-size: var(--text-2xs);
   font-weight: 500;
   letter-spacing: var(--tracking-caps);
 }
 
+/* 眉标前的一颗"正在录音"的蓝点（极轻的呼吸，reduced-motion 会停） */
+.home-hero__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #5CD8FF;
+  box-shadow: 0 0 0 3px rgba(92, 216, 255, 0.16);
+  animation: hero-dot 2.4s ease-in-out infinite;
+}
+@keyframes hero-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* 右上波形装饰：14 根竖条，高度错落（--h 由 JS 内联给） */
+.home-hero__wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 34px;
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+.home-hero__wave i {
+  display: block;
+  width: 2px;
+  height: var(--h);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #8FB2FF, #2C6BFF);
+}
+
 .home-hero__title {
-  position: relative;
-  z-index: 1;
-  max-width: 360px;
-  margin-top: var(--space-2);
+  max-width: 340px;
+  margin: 0;
   font-size: clamp(24px, 6.6vw, 30px);
   font-weight: 600;
-  line-height: 1.28;
+  line-height: 1.3;
   letter-spacing: var(--tracking-tight);
+  color: #FFFFFF;
+}
+.home-hero__title em {
+  font-style: normal;
+  background: linear-gradient(96deg, #9DBEFF 0%, #4E84FF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .home-hero__summary {
-  position: relative;
-  z-index: 1;
-  max-width: 360px;
+  max-width: 340px;
   margin-top: var(--space-2);
-  color: var(--text-secondary);
+  color: rgba(255, 255, 255, 0.62);
   font-size: var(--text-sm);
   line-height: 1.7;
 }
+
+/* 底部三枚能力标签 */
+.home-hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+.home-hero__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--radius-full);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.home-hero__chip kubai-icon.icon { color: #7FA6FF; }
 
 .case-list {
   display: flex;
