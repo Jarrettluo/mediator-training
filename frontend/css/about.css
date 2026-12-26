@@ -118,40 +118,15 @@
   background: var(--color-primary);
 }
 
-/* 步骤列表：数字序号 */
-.about-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: about-step;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.about-steps li {
-  position: relative;
-  padding-left: var(--space-8);
-  counter-increment: about-step;
+/* 使用协议：一句话流程 + 条款要点（正文用列表，条目较长，行距放宽） */
+.about-term__lead {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
   color: var(--text-secondary);
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   line-height: 1.65;
-}
-.about-steps li::before {
-  content: counter(about-step);
-  position: absolute;
-  left: 0;
-  top: 1px;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  color: var(--color-primary-ink);
-  background: var(--color-primary-soft);
-  border-radius: 50%;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 /* 外链行：整行可点，左右通栏 */
@@ -185,11 +160,3 @@
 .about-link__sub { font-size: var(--text-xs); color: var(--text-muted); line-height: 1.4; }
 
 .about-link__arrow { flex: 0 0 auto; display: inline-flex; color: var(--text-muted); }
-
-.about-foot {
-  margin: 0;
-  padding-top: var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-align: center;
-}

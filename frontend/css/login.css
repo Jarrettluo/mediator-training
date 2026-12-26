@@ -233,45 +233,44 @@ body {
   letter-spacing: 0.01em;
 }
 
-/* 底部版本信息 */
+/* 底部信息：版本号 · 关于软件（同一行，都在版本号右边） */
 .footer-note {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   margin-top: var(--space-6);
   font-size: var(--text-2xs);
   color: var(--text-muted);
   letter-spacing: 0.04em;
 }
 
-/* 登录/注册页底的「关于软件」入口（公开页，未登录可看） */
+.footer-ver { font-variant-numeric: tabular-nums; }
+.footer-sep { color: var(--text-placeholder); }
+
 .footer-about {
-  margin-top: var(--space-3);
-  text-align: center;
-}
-.footer-about a {
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-2);
   color: var(--text-secondary);
-  font-size: var(--text-xs);
+  font-size: var(--text-2xs);
   text-decoration: none;
   border-radius: var(--radius-full);
   transition: background 140ms ease, color 140ms ease;
 }
-.footer-about a:hover { color: var(--text-primary); background: var(--bg-secondary); }
-.footer-about a:active { background: var(--gray-2); }
+.footer-about:hover { color: var(--text-primary); background: var(--bg-secondary); }
+.footer-about:active { background: var(--gray-2); }
 
 /* 入场：整块淡入 */
 .brand,
 .glass-card,
-.footer-note,
-.footer-about {
+.footer-note {
   animation: fadeIn 0.42s ease-out both;
 }
 
 .glass-card { animation-delay: 0.06s; }
 .footer-note { animation-delay: 0.12s; }
-.footer-about { animation-delay: 0.16s; }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(6px); }

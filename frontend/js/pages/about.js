@@ -1,7 +1,7 @@
 // 关于软件页 —— 公开页（未登录也能从登录页进来查看）。
 // 内容：功能 / 原理 / 使用 / 开源地址 / 关于作者。
-import { icon, brandMark } from "../icons.js?v=v0.0.14-20261226";
-import { APP_VERSION } from "../version.js?v=v0.0.14-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.15-20261226";
+import { APP_VERSION } from "../version.js?v=v0.0.15-20261226";
 
 const $app = document.getElementById("app");
 
@@ -10,10 +10,6 @@ const AUTHOR_URL = "https://vibecoding.nav4agents.com/about/";
 
 function bulletList(items) {
   return `<ul class="about-list">${items.map((t) => `<li>${t}</li>`).join("")}</ul>`;
-}
-
-function stepList(items) {
-  return `<ol class="about-steps">${items.map((t) => `<li>${t}</li>`).join("")}</ol>`;
 }
 
 function linkRow({ href, iconName, title, sub, external = true }) {
@@ -71,14 +67,16 @@ function render() {
       </section>
 
       <section class="about-card">
-        <h2 class="about-card__title">${icon("book-open", { size: 18 })}<span>使用</span></h2>
-        ${stepList([
-          "登录：手机号 + 密码；没有账号就点「注册账号」（注册后默认是调解员）",
-          "选案例：首页点一张案例卡片，进入训练页",
-          "授权麦克风：点「开始谈话」，允许浏览器使用麦克风（需 HTTPS 或 localhost）",
-          "直接说话：无需按键；点上方标签切换对话对象",
-          "结束与评分：点右上角「结束」，记录与评分自动生成，可在「历史」里回看",
-          "管理员：设置页可导入剧本，在「管理中心」管理用户",
+        <h2 class="about-card__title">${icon("book-open", { size: 18 })}<span>使用协议</span></h2>
+        <p class="about-term__lead">使用流程：登录 → 选案例 → 授权麦克风 → 直接说话 → 结束评分 → 历史回看。</p>
+        ${bulletList([
+          "用途：本系统仅用于消费纠纷调解技能的模拟训练。AI 扮演的「消费者」「经营者」及其发言、AI 评分与建议均由大模型生成，不代表真实当事人、任何机构或主管部门的立场，不构成法律意见或调解结论。",
+          "责任归属：训练中的提问、回答与决策由使用者自行负责；因使用本系统产生或与之相关的任何争议、损失，由使用者自行承担，开发者与运维方不承担由此产生的责任。",
+          "禁止事项：不得利用本系统从事违法活动或传播违法信息；请勿录入真实姓名、身份证号、手机号、住址等个人隐私或涉密信息（对话内容会发往第三方模型服务处理）。",
+          "记录与评分：训练记录、对话与 AI 评分保存在部署方数据库中，仅用于回看与复盘；评分只作训练参考，不代表任何正式评价。",
+          "管理员责任：导入剧本前应确认来源合法、内容不侵权；剧本仅作训练素材，其观点不代表平台立场。",
+          "服务按「现状」提供：可能因网络、设备或第三方模型服务而中断、延迟或出现偏差，不保证随时可用。",
+          "使用本系统即视为已阅读并同意以上条款。",
         ])}
       </section>
 
@@ -101,8 +99,6 @@ function render() {
           sub: "工程做深，产品做轻 · 点击访问作者主页",
         })}
       </section>
-
-      <p class="about-foot">仅用于模拟训练，不构成法律建议。</p>
     </main>`;
 }
 
