@@ -1,8 +1,8 @@
 // 案例选择页逻辑
-import { listCases, createSession } from "../api.js?v=v0.0.19-20261226";
-import { icon, brandMark } from "../icons.js?v=v0.0.19-20261226";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.19-20261226";
-import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.19-20261226";
+import { listCases, createSession } from "../api.js?v=v0.0.20-20261226";
+import { icon, brandMark } from "../icons.js?v=v0.0.20-20261226";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.20-20261226";
+import { toast, skeletonCards, setCardBusy } from "../ui.js?v=v0.0.20-20261226";
 
 const $app = document.getElementById("app");
 
