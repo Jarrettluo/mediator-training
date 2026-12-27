@@ -1,15 +1,15 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.30-20261227";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.30-20261227";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.30-20261227";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.30-20261227";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.30-20261227";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.30-20261227";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.30-20261227";
-import { CallView } from "../components/call-view.js?v=v0.0.30-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.30-20261227";
-import { ScreenLock } from "../screen-lock.js?v=v0.0.30-20261227";
-import { toast } from "../ui.js?v=v0.0.30-20261227";
+import { TrainingWS } from "../ws.js?v=v0.0.31-20261227";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.31-20261227";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.31-20261227";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.31-20261227";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.31-20261227";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.31-20261227";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.31-20261227";
+import { CallView } from "../components/call-view.js?v=v0.0.31-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.31-20261227";
+import { ScreenLock } from "../screen-lock.js?v=v0.0.31-20261227";
+import { toast } from "../ui.js?v=v0.0.31-20261227";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -596,12 +596,12 @@ function showStartOverlay() {
   const content = document.createElement("div");
   content.className = "permission-overlay__content";
   const title = document.createElement("h3");
-  title.textContent = "准备开始";
+  title.textContent = "调解开始前";
   const body = document.createElement("p");
-  body.textContent = "点击下方按钮授权麦克风。之后直接说话即可，无需再按任何按钮。";
+  body.textContent = "您将以调解员身份主持本次调解。请先授权麦克风，随后直接向当事人发问；系统会依据您的发言，自动指派相应当事人应答。";
   const btn = document.createElement("button");
   btn.className = "start-btn";
-  btn.textContent = "开始谈话";
+  btn.textContent = "进入调解";
   content.append(title, body, btn);
   overlay.appendChild(content);
   document.body.appendChild(overlay);

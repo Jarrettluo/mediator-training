@@ -1,3 +1,3 @@
 // 应用版本 —— 登录页与设置页共用的唯一事实来源。
 // 发版时只改这一处。
-export const APP_VERSION = "v0.0.30-20261227";
+export const APP_VERSION = "v0.0.31-20261227";
