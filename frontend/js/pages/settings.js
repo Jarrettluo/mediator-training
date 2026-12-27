@@ -1,9 +1,9 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, health } from "../api.js?v=v0.0.34-20261227";
-import { icon } from "../icons.js?v=v0.0.34-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.34-20261227";
-import { APP_VERSION } from "../version.js?v=v0.0.34-20261227";
-import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.34-20261227";
+import { logout, parseCase, createCase, listCases, health } from "../api.js?v=v0.0.35-20261227";
+import { icon } from "../icons.js?v=v0.0.35-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.35-20261227";
+import { APP_VERSION } from "../version.js?v=v0.0.35-20261227";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.35-20261227";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };

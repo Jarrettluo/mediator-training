@@ -1,12 +1,14 @@
 // 剧本详情页 —— 从设置页「剧本列表」点整卡进入（?case_id=）。
 // 原来的「查看」是弹窗，热区只有那个小按钮；现在整张卡都是热区、跳独立页面。
 // 删除不放在列表里（容易误触），挪到本页最底部，并且要点两次确认才真的删。
-import { getCase, deleteCase } from "../api.js?v=v0.0.34-20261227";
-import { icon } from "../icons.js?v=v0.0.34-20261227";
-import { requireAdmin } from "../auth-guard.js?v=v0.0.34-20261227";
-import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.34-20261227";
+import { getCase, deleteCase } from "../api.js?v=v0.0.35-20261227";
+import { icon } from "../icons.js?v=v0.0.35-20261227";
+import { requireAdmin } from "../auth-guard.js?v=v0.0.35-20261227";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.35-20261227";
 
 const $app = document.getElementById("app");
+// 性别标签（与后端 npc_appearance.GENDER_LABELS 对齐）；音色由性别决定，展示出来便于核对配置
+const GENDER_LABELS = { male: "男", female: "女" };
 const caseId = new URLSearchParams(window.location.search).get("case_id");
 
 function escapeHtml(s) {
@@ -51,6 +53,10 @@ function npcHtml(n) {
         </div>
       </div>
       <div class="cd-npc__fields">
+        <div class="cd-field">
+          <span class="cd-field__label">性别 · 音色</span>
+          ${escapeHtml(GENDER_LABELS[n.gender] || "—")}${n.voice ? " · " + escapeHtml(n.voice) : ""}
+        </div>
         <div class="cd-field">
           <span class="cd-field__label">初始诉求</span>
           ${escapeHtml(n.initial_demand || "—")}
