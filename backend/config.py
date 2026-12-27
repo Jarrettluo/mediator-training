@@ -11,8 +11,12 @@ class Settings(BaseSettings):
     # 调解员专用实时 ASR(自动路由的耳朵)。默认走 DashScope run-task 协议。
     asr_ws_url: str = "wss://dashscope.aliyuncs.com/api-ws/v1/inference"
     asr_model: str = "fun-asr-realtime"
-    # 句尾静音阈值(ms)。500ms 比 1300ms 默认值跟手得多,又不容易把一句切成两半。
-    asr_sentence_silence_ms: int = 500
+    # 句尾断句静音阈值(ms)。上游默认 1300。原来设 500 想更跟手,但实测太激进:
+    # 调解员想词时停 0.8~1.2s 就会被切成两半(「你怎么？」「是」这种碎句占 33%),
+    # 每半句还各触发一次路由,结果 NPC 对着半句话就开答、后半句变 deferred 迟到。
+    # 实测边界(probe_boundary,合成语料): 阈值 800 时停顿≥900ms 就切,1000 → ≥1100ms,
+    # 1200 → ≥1300ms。1000ms 兼顾跟手与完整。
+    asr_sentence_silence_ms: int = 1000
 
     # 自动路由:调解员说完一句 → 判该谁说 → 自动切人 + 触发响应
     # 默认关:老的手动切标签流程不变;dev/试验环境在 .env 里置 AUTO_ROUTE=true 开启。
