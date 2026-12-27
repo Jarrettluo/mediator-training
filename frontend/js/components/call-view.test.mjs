@@ -6,8 +6,8 @@ installFakeDom();
 const { CallView, DEFAULT_HINT } = await loadModule(new URL("./call-view.js", import.meta.url));
 
 const NPCS = [
-  { npc_id: "consumer", name: "王女士", display_name: "消费者", role_label: "王女士", avatar: "assets/avatars/consumer_wang.svg" },
-  { npc_id: "operator", name: "培训机构负责人", display_name: "经营者", role_label: "陈总", avatar: "assets/avatars/operator_chen.svg" },
+  { npc_id: "consumer", name: "王女士", display_name: "消费者", role_label: "王女士", avatar: "assets/avatars/consumer_wang.jpg" },
+  { npc_id: "operator", name: "培训机构负责人", display_name: "经营者", role_label: "陈总", avatar: "assets/avatars/operator_chen.jpg" },
 ];
 
 function make() {
