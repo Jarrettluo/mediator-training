@@ -1,9 +1,9 @@
 // 设置页 - API 状态、缓存清理、版本信息、案例库导入
-import { logout, parseCase, createCase, listCases, health } from "../api.js?v=v0.0.32-20261227";
-import { icon } from "../icons.js?v=v0.0.32-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.32-20261227";
-import { APP_VERSION } from "../version.js?v=v0.0.32-20261227";
-import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.32-20261227";
+import { logout, parseCase, createCase, listCases, health } from "../api.js?v=v0.0.33-20261227";
+import { icon } from "../icons.js?v=v0.0.33-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.33-20261227";
+import { APP_VERSION } from "../version.js?v=v0.0.33-20261227";
+import { toast, confirmDialog, setBusy, skeletonCards } from "../ui.js?v=v0.0.33-20261227";
 
 const $app = document.getElementById("app");
 const DIFFICULTY_LABELS = { beginner: "初级", intermediate: "中级", advanced: "高级" };
@@ -261,6 +261,11 @@ function renderPreview(data) {
       <div class="import-npc__head">${escapeHtml(npc.role_label || npc.npc_id)}</div>
       <label class="import-field"><span>称呼</span>
         <input type="text" data-field="name" value="${escapeAttr(npc.name)}"></label>
+      <label class="import-field"><span>性别（决定音色与头像）</span>
+        <select data-field="gender">
+          <option value="female" ${npc.gender === "female" ? "selected" : ""}>女</option>
+          <option value="male" ${npc.gender === "male" ? "selected" : ""}>男</option>
+        </select></label>
       <label class="import-field"><span>初始诉求</span>
         <input type="text" data-field="initial_demand" value="${escapeAttr(npc.initial_demand || "")}"></label>
       <label class="import-field"><span>硬底线</span>
@@ -314,6 +319,7 @@ async function doConfirm(originalNpcs) {
       return {
         ...npc,
         name: val("name"),
+        gender: val("gender"),
         initial_demand: val("initial_demand"),
         bottom_line: val("bottom_line"),
         system_prompt: block.querySelector('[data-field="system_prompt"]').value,

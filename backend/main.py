@@ -398,6 +398,7 @@ async def get_case(case_id: str):
                 "role_label": p["role_label"],
                 "voice": p["voice"],
                 "avatar": p["avatar"],
+                "gender": p.get("gender"),
                 "initial_demand": p["initial_demand"],
                 "bottom_line": p["bottom_line"],
             }
@@ -770,6 +771,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str):
                 "role_label": p.role_label,
                 "voice": p.voice,
                 "avatar": p.avatar,
+                "gender": p.gender,
             }
             for p in session.case_config.npcs.values()
         ],

@@ -11,6 +11,7 @@ from typing import Optional
 import httpx
 
 from backend.case_loader import CaseLoadError, assert_concession_ladder, normalize_difficulty
+from backend.npc_appearance import normalize_gender, resolve_appearance
 from backend.config import settings
 
 logger = logging.getLogger(__name__)
@@ -71,13 +72,18 @@ def _normalize_npc(npc_id: str, npc: dict) -> dict:
     """把 consumer/operator 对象规整为入库 payload,并强制关键字段。"""
     system_prompt = npc.get("system_prompt") or ""
     assert_concession_ladder(system_prompt)  # 四段阶梯缺失会抛 CaseLoadError
+    gender = normalize_gender(npc.get("gender"))
+    voice, avatar = resolve_appearance(
+        gender, npc_id, npc.get("voice"), npc.get("avatar")
+    )
     return {
         "npc_id": npc_id,
         "name": npc.get("name") or ("消费者" if npc_id == "consumer" else "经营者"),
         "display_name": npc.get("display_name") or ("消费者" if npc_id == "consumer" else "经营者"),
         "role_label": npc.get("role_label") or ("消费者" if npc_id == "consumer" else "经营者"),
-        "voice": npc.get("voice"),
-        "avatar": npc.get("avatar"),
+        "voice": voice,
+        "avatar": avatar,
+        "gender": gender,
         "system_prompt": system_prompt,
         "turn_detection": _TURN_DETECTION,  # 强制,不信任 LLM
         "initial_demand": npc.get("initial_demand"),

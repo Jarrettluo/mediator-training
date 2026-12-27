@@ -85,6 +85,7 @@ def init_db() -> None:
           role_label TEXT NOT NULL,
           voice TEXT,
           avatar TEXT,
+          gender TEXT,
           system_prompt TEXT NOT NULL,
           initial_demand TEXT,
           bottom_line TEXT,
@@ -120,6 +121,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     case_cols = {row["name"] for row in conn.execute("PRAGMA table_info(cases)").fetchall()}
     if "uploaded_by" not in case_cols:
         conn.execute("ALTER TABLE cases ADD COLUMN uploaded_by TEXT")
+    npc_cols = {row["name"] for row in conn.execute("PRAGMA table_info(case_npcs)").fetchall()}
+    if "gender" not in npc_cols:
+        conn.execute("ALTER TABLE case_npcs ADD COLUMN gender TEXT")
 
 
 def reset_db() -> None:
@@ -460,9 +464,9 @@ def upsert_case(
             conn.execute(
                 """
                 INSERT INTO case_npcs (case_id, npc_id, name, display_name, role_label,
-                                       voice, avatar, system_prompt, initial_demand,
+                                       voice, avatar, gender, system_prompt, initial_demand,
                                        bottom_line, non_negotiables, turn_detection)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     case_id,
@@ -472,6 +476,7 @@ def upsert_case(
                     n["role_label"],
                     n.get("voice"),
                     n.get("avatar"),
+                    n.get("gender"),
                     n["system_prompt"],
                     n.get("initial_demand"),
                     n.get("bottom_line"),

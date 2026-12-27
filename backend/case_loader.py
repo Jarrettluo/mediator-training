@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from backend.db import get_case_from_db, list_cases_from_db, upsert_case
+from backend.npc_appearance import normalize_gender, resolve_appearance
 
 # 项目根 = backend/ 的父目录
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -31,6 +32,8 @@ class NpcConfig:
     voice: Optional[str]
     avatar: Optional[str]
     system_prompt: str
+    # 性别：male / female。音色与头像按它取默认（见 backend/npc_appearance.py）
+    gender: Optional[str] = None
     turn_detection: str = "server_vad"
     initial_demand: Optional[str] = None
     bottom_line: Optional[str] = None
@@ -133,13 +136,19 @@ class CaseLoader:
 
     @staticmethod
     def _npc_from_dict(data: dict) -> NpcConfig:
+        gender = normalize_gender(data.get("gender"))
+        # 性别在、音色/头像没写 → 用性别对应的默认值（剧本里写死的优先）
+        voice, avatar = resolve_appearance(
+            gender, data["npc_id"], data.get("voice"), data.get("avatar")
+        )
         return NpcConfig(
             npc_id=data["npc_id"],
             name=data["name"],
             display_name=data.get("display_name"),
             role_label=data["role_label"],
-            voice=data.get("voice"),
-            avatar=data.get("avatar"),
+            voice=voice,
+            avatar=avatar,
+            gender=gender,
             system_prompt=data["system_prompt"],
             turn_detection=data.get("turn_detection", "server_vad"),
             initial_demand=data.get("initial_demand"),
@@ -170,6 +179,7 @@ class CaseLoader:
             "role_label": npc.role_label,
             "voice": npc.voice,
             "avatar": npc.avatar,
+            "gender": npc.gender,
             "system_prompt": npc.system_prompt,
             "turn_detection": npc.turn_detection,
             "initial_demand": npc.initial_demand,
