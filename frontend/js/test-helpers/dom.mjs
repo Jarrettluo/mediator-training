@@ -34,6 +34,7 @@ export class FakeElement {
     this.value = "";
     this.disabled = false;
     this.hidden = false;
+    this.style = {};
     this._html = "";
     this._listeners = {};
   }

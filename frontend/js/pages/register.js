@@ -1,8 +1,8 @@
 // 注册页逻辑：表单校验 → POST /api/auth/register → 成功自动登录跳转 index.html
-import { register } from "../api.js?v=v0.0.25-20261227";
-import { APP_VERSION } from "../version.js?v=v0.0.25-20261227";
-import { brandMark, setIcon } from "../icons.js?v=v0.0.25-20261227";
-import { toast, setBusy } from "../ui.js?v=v0.0.25-20261227";
+import { register } from "../api.js?v=v0.0.27-20261227";
+import { APP_VERSION } from "../version.js?v=v0.0.27-20261227";
+import { brandMark, setIcon } from "../icons.js?v=v0.0.27-20261227";
+import { toast, setBusy } from "../ui.js?v=v0.0.27-20261227";
 
 document.getElementById("footerVer").textContent = APP_VERSION;
 
