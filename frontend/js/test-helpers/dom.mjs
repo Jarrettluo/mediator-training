@@ -29,7 +29,7 @@ export class FakeElement {
     this.attributes = {};
     this.children = [];
     this.parentElement = null;
-    this.textContent = "";
+    this._text = "";
     this.scrollTop = 0;
     this.value = "";
     this.disabled = false;
@@ -40,6 +40,17 @@ export class FakeElement {
 
   set className(v) { this.classList.setFromClassName(v); }
   get className() { return this.classList.toString(); }
+
+  // 按真实 DOM 语义：textContent 读 = 所有子孙文本拼起来；写 = 清空子节点。
+  // 气泡现在是「.bubble__who + 文本节点」，只断言 textContent 的旧用例要靠这个才能过。
+  get textContent() {
+    if (this.children.length) return this.children.map((c) => c.textContent).join("");
+    return this._text;
+  }
+  set textContent(v) {
+    this._text = String(v ?? "");
+    this.children = [];
+  }
 
   set innerHTML(v) { this._html = String(v); this.children = []; }
   get innerHTML() { return this._html; }
@@ -139,6 +150,12 @@ export class FakeElement {
 export function installFakeDom() {
   globalThis.document = {
     createElement: (tag) => new FakeElement(tag),
+    // chat-bubbles 用 createTextNode 装正文（气泡里先放 .bubble__who 再放正文）
+    createTextNode: (text) => {
+      const node = new FakeElement("#text");
+      node.textContent = String(text ?? "");
+      return node;
+    },
     getElementById: () => null,
   };
   globalThis.requestAnimationFrame = (fn) => { fn(); return 0; };

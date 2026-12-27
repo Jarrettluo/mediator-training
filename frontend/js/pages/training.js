@@ -7,6 +7,7 @@ import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.24-20261227";
 import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.24-20261227";
 import { ExitModal } from "../components/exit-modal.js?v=v0.0.24-20261227";
 import { ensureAuthed } from "../auth-guard.js?v=v0.0.24-20261227";
+import { ScreenLock } from "../screen-lock.js?v=v0.0.24-20261227";
 import { toast } from "../ui.js?v=v0.0.24-20261227";
 
 const $app = document.getElementById("app");
@@ -35,6 +36,7 @@ const state = {
 const ws = new TrainingWS(sessionId);
 const capture = new AudioCapture();
 const player = new AudioPlayer();
+const screenLock = new ScreenLock();
 let switcher = null;
 let bubbles = null;
 let micBar = null;
@@ -62,6 +64,7 @@ window.__trainingDebug = () => ({
   playing: player.isPlaying,
   paused: capture.isPaused,
   micPaused: micBar.element.classList.contains("mic-bar--paused"),
+  screenLock: screenLock.active,
 });
 
 // --- 调试日志 ---
@@ -79,6 +82,7 @@ function teardown() {
   if (npcErrorTimer) { clearTimeout(npcErrorTimer); npcErrorTimer = null; }
   if (disconnectTimer) { clearTimeout(disconnectTimer); disconnectTimer = null; }
   if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
+  try { screenLock.stop(); } catch (e) { console.error("[teardown] screenLock.stop:", e); }
   try { capture.stop(); } catch (e) { console.error("[teardown] capture.stop:", e); }
   try { player.close(); } catch (e) { console.error("[teardown] player.close:", e); }
   try { ws.close(); } catch (e) { console.error("[teardown] ws.close:", e); }
@@ -468,6 +472,9 @@ function showStartOverlay() {
       // 所以这里必须在 await 之前就进入它 —— 不能先 await 别的东西。
       await capture.start();
       debugLog(`capture started @${capture.sampleRate}Hz`);
+      // 训练全程语音对话、用户不碰屏幕；不锁的话手机熄屏会把音频与麦克风一起停掉
+      // （iOS 尤其明显）。不支持 Wake Lock 的浏览器静默降级。
+      screenLock.start().then((ok) => debugLog(`screen lock ${ok ? "on" : "unsupported"}`));
       sendClientInfo();
       overlay.remove();
       updateGate();
