@@ -1,9 +1,9 @@
-import { getHistory } from "../api.js?v=v0.0.33-20261227";
-import { icon } from "../icons.js?v=v0.0.33-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.33-20261227";
-import { clampScore, reviewBadge } from "../score.js?v=v0.0.33-20261227";
-import { formatUtcTimestamp } from "../time.js?v=v0.0.33-20261227";
-import { skeletonCards } from "../ui.js?v=v0.0.33-20261227";
+import { getHistory } from "../api.js?v=v0.0.34-20261227";
+import { icon } from "../icons.js?v=v0.0.34-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.34-20261227";
+import { clampScore, reviewBadge } from "../score.js?v=v0.0.34-20261227";
+import { formatUtcTimestamp } from "../time.js?v=v0.0.34-20261227";
+import { skeletonCards } from "../ui.js?v=v0.0.34-20261227";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");

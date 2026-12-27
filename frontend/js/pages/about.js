@@ -1,7 +1,7 @@
 // 关于软件页 —— 公开页（未登录也能从登录页进来查看）。
 // 内容：功能 / 原理 / 使用 / 开源地址 / 关于作者。
-import { icon, brandMark } from "../icons.js?v=v0.0.33-20261227";
-import { APP_VERSION } from "../version.js?v=v0.0.33-20261227";
+import { icon, brandMark } from "../icons.js?v=v0.0.34-20261227";
+import { APP_VERSION } from "../version.js?v=v0.0.34-20261227";
 
 const $app = document.getElementById("app");
 
