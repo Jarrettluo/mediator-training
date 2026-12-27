@@ -1,15 +1,15 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.29-20261227";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.29-20261227";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.29-20261227";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.29-20261227";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.29-20261227";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.29-20261227";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.29-20261227";
-import { CallView } from "../components/call-view.js?v=v0.0.29-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.29-20261227";
-import { ScreenLock } from "../screen-lock.js?v=v0.0.29-20261227";
-import { toast } from "../ui.js?v=v0.0.29-20261227";
+import { TrainingWS } from "../ws.js?v=v0.0.30-20261227";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.30-20261227";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.30-20261227";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.30-20261227";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.30-20261227";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.30-20261227";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.30-20261227";
+import { CallView } from "../components/call-view.js?v=v0.0.30-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.30-20261227";
+import { ScreenLock } from "../screen-lock.js?v=v0.0.30-20261227";
+import { toast } from "../ui.js?v=v0.0.30-20261227";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -62,6 +62,10 @@ let exitModal = null;
 let npcs = [];
 
 let npcSpeaking = false;   // response.created → response.done
+let speakingNpc = null;    // 上面那个 true 是谁（response.created 里记）
+// 谁的声音还在播（最后一个 audio_chunk 的 npc）。文字先落定、音频还在播是常态，
+// 语音模式的「正在说话」要高亮到声音播完，所以这里单记一份，音频队列排空才清。
+let playingNpc = null;
 let resumeTimer = null;    // 播放排空后延迟 500ms 恢复，避开余音
 let asrText = "";          // 调解员回显区当前累积的文本
 let initialized = false;   // 首次 session_started 才建 UI/播蒙层，重连跳过
@@ -81,6 +85,7 @@ window.__trainingDebug = () => ({
   autoRoute: state.autoRoute,
   mode: state.mode,
   callSpeaking: callView ? callView._speaking : null,
+  playingNpc,
   npcSpeaking,
   playing: player.isPlaying,
   paused: capture.isPaused,
@@ -198,8 +203,16 @@ function initComponents() {
 
   bindModeToggle();
 
-  player.setOnAudioCut(() => bubbles.clearLastPlaceholder());
-  player.onIdle = () => updateGate();
+  player.setOnAudioCut(() => {
+    playingNpc = null;
+    bubbles.clearLastPlaceholder();
+    syncCallSpeaking();
+  });
+  player.onIdle = () => {
+    playingNpc = null;          // 音频排空：语音模式的说话高亮到这一刻才撤
+    syncCallSpeaking();
+    updateGate();
+  };
 
   capture.onChunk = (pcm16) => {
     ws.send({ type: "audio_chunk", data: pcmBytesToBase64(pcm16) });
@@ -217,6 +230,16 @@ function initComponents() {
  * 通话页底部那行小字：语音模式下 .mic-bar 整条隐藏了，状态得有人交代。
  * 对方在说 → 提示；我方在说 → 实时回显；都没有 → 默认引导语。
  */
+/**
+ * 语音模式「谁在说话」的统一出口。
+ * 取「音频还在播的那个」优先（声音比文字晚结束）；没有音频时退到事件态。
+ */
+function syncCallSpeaking() {
+  if (!callView) return;
+  const who = playingNpc || (npcSpeaking ? speakingNpc : null);
+  callView.setSpeaking(who);
+}
+
 function refreshCallHint() {
   if (!callView) return;
   if (npcSpeaking || player.isPlaying) { callView.setHint("对方正在说话…"); return; }
@@ -242,7 +265,7 @@ function buildCallView() {
     },
   });
   document.getElementById("call-host").replaceWith(callView.element);
-  callView.setSpeaking(npcSpeaking ? state.active : null);
+  syncCallSpeaking();
   refreshCallHint();
 }
 
@@ -262,7 +285,7 @@ function applyMode(mode, { persist = true } = {}) {
   }
   if (next === "call") {
     if (callView) {
-      callView.setSpeaking(npcSpeaking ? state.active : null);
+      syncCallSpeaking();
       refreshCallHint();
       if (started) callView.startClock();
     }
@@ -343,6 +366,9 @@ function activateNpc(npcId) {
   // 立刻静音：旧 NPC 的尾巴不该被听到（它的整段文本稍后会作为未读出现）
   player.setMuted(true);
   npcSpeaking = false;
+  speakingNpc = null;
+  playingNpc = null;
+  syncCallSpeaking();
   updateGate();
 
   ws.send({ type: "activate_npc", npc: npcId });
@@ -416,7 +442,8 @@ function bindWSHandlers() {
   ws.on("npc_response_started", (msg) => {
     if (msg.npc !== state.active) return;
     npcSpeaking = true;
-    if (callView) callView.setSpeaking(msg.npc);
+    speakingNpc = msg.npc;
+    syncCallSpeaking();
     refreshCallHint();
     refreshHead();
     updateGate();
@@ -425,7 +452,8 @@ function bindWSHandlers() {
   ws.on("npc_response_done", (msg) => {
     if (msg.npc !== state.active) return;
     npcSpeaking = false;
-    if (callView) callView.setSpeaking(null);
+    speakingNpc = null;
+    syncCallSpeaking();
     refreshCallHint();
     refreshHead();
     updateGate();
@@ -434,7 +462,9 @@ function bindWSHandlers() {
   ws.on("audio_chunk", (msg) => {
     if (msg.npc !== state.active) return; // 后端已过滤，这里兜底
     bubbles.addPlaceholder(msg.npc);
+    playingNpc = msg.npc;
     player.playAudio(msg.data);
+    syncCallSpeaking();
     updateGate();
   });
 

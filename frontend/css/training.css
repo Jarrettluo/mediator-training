@@ -447,12 +447,15 @@
   animation: breathe 1.8s ease-in-out infinite;
 }
 
-/* 三块砖：上二下一 */
+/* 三块砖：上二下一。
+   手机上铺满（390 → 每块 195）；屏幕很宽时给个上限，三块靠拢居中，不再拉成大格子 */
 .call__grid {
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin-top: 16px;
+  width: 100%;
+  max-width: 400px;
+  margin: 16px auto 0;
 }
 .call__tile {
   position: relative;
