@@ -1,15 +1,15 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.27-20261227";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.27-20261227";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.27-20261227";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.27-20261227";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.27-20261227";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.27-20261227";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.27-20261227";
-import { CallView } from "../components/call-view.js?v=v0.0.27-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.27-20261227";
-import { ScreenLock } from "../screen-lock.js?v=v0.0.27-20261227";
-import { toast } from "../ui.js?v=v0.0.27-20261227";
+import { TrainingWS } from "../ws.js?v=v0.0.28-20261227";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.28-20261227";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.28-20261227";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.28-20261227";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.28-20261227";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.28-20261227";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.28-20261227";
+import { CallView } from "../components/call-view.js?v=v0.0.28-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.28-20261227";
+import { ScreenLock } from "../screen-lock.js?v=v0.0.28-20261227";
+import { toast } from "../ui.js?v=v0.0.28-20261227";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -257,6 +257,7 @@ function applyMode(mode, { persist = true } = {}) {
     btn.classList.toggle("mode-toggle__btn--on", on);
     btn.setAttribute("aria-selected", on ? "true" : "false");
   }
+  if (callView) callView.setVisible(next === "call");
   if (next === "call") {
     if (callView) {
       callView.setActive(state.active);

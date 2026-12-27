@@ -85,7 +85,7 @@ export class CallView {
     this._hint = hint;
 
     el.append(clock, stage, hint);
-    this._ticker = every(TICK_MS, () => this._tickLevels());
+    this.setVisible(true);
     return el;
   }
 
@@ -175,6 +175,21 @@ export class CallView {
       box.appendChild(bar);
     }
     return box;
+  }
+
+  /**
+   * 只在语音模式可见时才跑电平定时器 —— 文字模式下没必要每 90ms 改一次
+   * 隐藏 DOM 的样式（省电，也不跟 90ms 的节拍抢主线程）。
+   */
+  setVisible(visible) {
+    const want = !!visible;
+    if (want === !!this._ticker) return;
+    if (want) {
+      this._ticker = every(TICK_MS, () => this._tickLevels());
+    } else {
+      clearInterval(this._ticker);
+      this._ticker = null;
+    }
   }
 
   /** 当前焦点是谁（和后端 audio_router.active_npc 对齐）。 */
