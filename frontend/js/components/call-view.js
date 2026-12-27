@@ -1,30 +1,36 @@
-// 语音通话视图：同一场对话的另一种呈现 —— 像三方通话那样「只看人、只听声音」。
+// 语音通话视图：同一场对话的另一种呈现 —— 只看人、只听声音的三方通话。
 //
 // 为什么是独立组件而不是给气泡加类：文字流（ChatBubbles）和通话形态要显示的
-// 东西完全不同（气泡 vs 三个圈）；两者读的是同一份状态（谁在场、谁在说、
-// 麦克风开没开），切换视图只是换渲染目标，不碰底层的 WS / 音频。
+// 东西完全不同（气泡 vs 三块正方形）；两者读的是同一份状态（谁在说、麦克风
+// 开没开），切换视图只是换渲染目标，不碰底层的 WS / 音频。
 //
-// 布局：三个圈（左 = 第一位当事人、中 = 调解员「我」、右 = 第二位当事人）。
-// 动态反馈：
-//   - 谁在说话 → 那个圈出现扩散环 + 圈体微微放大 + 名字变主色 + 圈下声波条
-//   - 声波条高度由真实电平驱动（NPC 音频块 RMS / 调解员麦克风 RMS），不是假动画
-// 点某个当事人圈 = 让这位现在回答（和点顶部标签等价，走同一个 onPick）。
+// 布局（定稿）：上 2 下 1 三块**正方形**砖，左右贴屏幕边、共用 1px 线、无圆角；
+// 「你」那格在正中（宽 = 上面一格）。顶栏与砖之间放通话计时，底下是说话提示
+// + 红色挂断。点某个当事人砖 = 让这位现在回答（和点顶部标签同一个动作）。
+// 轮到谁说话：那一格换成 #F6FBFF、头像放大一点、名字变主色，右下角三根绿色
+// 声波线起伏（无圈无底，纯线条）。
 
-/** 说话时的扩散环数量（纯装饰，够看出"在动"就行）。 */
-const RINGS = 2;
-/** 每个圈下的声波条根数。 */
-const BARS = 4;
-/** 条的静态高度权重（中间高两边低，像声波）。 */
-const BAR_WEIGHTS = [0.55, 1, 0.78, 0.45];
-/** 电平衰减：每 tick 保留上一帧的比例（掉得太快会闪，太慢会滞后）。 */
-const LEVEL_DECAY = 0.72;
-/** 电平刷新节拍（ms）。 */
-const TICK_MS = 90;
+/** 默认的底部提示。 */
+export const DEFAULT_HINT = "直接说话，系统自动分配给合适的一方";
 
-/**
- * setInterval 的返回值在浏览器里是数字、在 Node 里是 Timeout 对象。
- * 单测在 Node 里跑：不 unref 的话这个 90ms 的定时器会把测试进程一直吊着不退出。
- */
+const NAMES_FALLBACK = ["消费者", "经营者"];
+
+/** 挂在头像里的耳机图标（调解员这一端）。线条风格与全站 Kubai 线稿一致。 */
+const HEADSET_SVG =
+  '<svg class="call__glyph" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<path d="M4 13a8 8 0 0 1 16 0"/>' +
+  '<rect x="3" y="13" width="4" height="6" rx="1.6"/>' +
+  '<rect x="17" y="13" width="4" height="6" rx="1.6"/></svg>';
+
+/** 挂断图标（横放的听筒，实心 —— 通话界面的通用形状）。 */
+const HANGUP_SVG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9c-1.6 0-3.1.25-4.5.72v3.1c0 .45-.3.84-.72.95' +
+  '-1.13.35-2.2.89-3.17 1.57-.24.18-.53.28-.83.28-.41 0-.8-.16-1.09-.45L.4 13.63c-.26-.25-.4-.6-.4-.95 ' +
+  '0-.36.14-.71.41-.97C3.03 9.03 7.31 7.25 12 7.25s8.97 1.78 11.59 4.46c.27.26.41.61.41.97 0 .35-.14.7-.4.95' +
+  'l-1.29 1.55c-.29.29-.68.45-1.09.45-.3 0-.59-.1-.83-.28-1-.68-2.07-1.22-3.2-1.57-.42-.11-.72-.5-.72-.95v-3.1' +
+  'C15.1 9.25 13.6 9 12 9z"/></svg>';
+
+/** setInterval 在 Node 里返回 Timeout 对象 —— 不 unref 会把测试进程吊住。 */
 function every(ms, fn) {
   const t = setInterval(fn, ms);
   if (t && typeof t.unref === "function") t.unref();
@@ -32,21 +38,17 @@ function every(ms, fn) {
 }
 
 export class CallView {
-  constructor({ npcs, names, onPick }) {
+  constructor({ npcs, names, onPick, onHangup }) {
     this.npcs = npcs || [];
     this.names = names || {};
     this.onPick = onPick;
-    this._active = null;
-    this._npcSpeaking = null;      // 事件驱动：后端说谁在说
-    this._micOpen = false;
-    this._levels = {};             // key -> 0..1（平滑后的电平）
-    this._peers = new Map();       // key -> { root, bars }
+    this.onHangup = onHangup;
+    this._speaking = null;
     this._timer = null;
-    this._ticker = null;
-    this._running = false;         // 计时器是否在走（没走过时 stopClock 不能把 _elapsed 算成 Date.now()）
+    this._running = false;   // 计时器是否在走（没走过时 stopClock 不能把 _elapsed 算成 Date.now()）
     this._startedAt = 0;
     this._elapsed = 0;
-    this._phase = 0;
+    this._tiles = new Map();  // key(npc_id / mediator) -> 该格的根节点
     this.element = this._render();
   }
 
@@ -61,51 +63,67 @@ export class CallView {
     const clock = document.createElement("div");
     clock.className = "call__clock";
     const dot = document.createElement("span");
-    dot.className = "call__clock-dot";
+    dot.className = "call__dot";
     const time = document.createElement("span");
     time.className = "call__time";
     time.textContent = "00:00";
     clock.append(dot, time);
     this._time = time;
 
-    const stage = document.createElement("div");
-    stage.className = "call__stage";
-
-    // 「我」插在中间：两位当事人分列左右，三角对称（只有一个当事人时插在最后）
-    const mid = this.npcs.length === 2 ? 1 : this.npcs.length;
+    const grid = document.createElement("div");
+    grid.className = "call__grid";
     this.npcs.forEach((npc, i) => {
-      if (i === mid) stage.appendChild(this._buildMe());
-      stage.appendChild(this._buildPeer(npc));
+      grid.appendChild(this._buildTile(npc, i === 0 ? "call__tile--tl" : "call__tile--tr"));
     });
-    if (mid >= this.npcs.length) stage.appendChild(this._buildMe());
+    grid.appendChild(this._buildMe());
+
+    const lower = document.createElement("div");
+    lower.className = "call__lower";
 
     const hint = document.createElement("p");
     hint.className = "call__hint";
-    hint.textContent = "直接说话，系统自动分配给合适的一方";
+    hint.textContent = DEFAULT_HINT;
     this._hint = hint;
 
-    el.append(clock, stage, hint);
-    this.setVisible(true);
+    const hangwrap = document.createElement("div");
+    hangwrap.className = "call__hangwrap";
+    const btn = document.createElement("button");
+    btn.className = "call__hangup";
+    btn.setAttribute("aria-label", "结束通话");
+    btn.innerHTML = HANGUP_SVG;
+    btn.addEventListener("click", () => {
+      if (this.onHangup) this.onHangup();
+    });
+    const label = document.createElement("div");
+    label.className = "call__hanglabel";
+    label.textContent = "结束通话";
+    hangwrap.append(btn, label);
+
+    lower.append(hint, hangwrap);
+    el.append(clock, grid, lower);
     return el;
   }
 
-  /** 一个当事人的圈（可点：让这位现在回答）。 */
-  _buildPeer(npc) {
+  /** 右侧三根绿色声波线（说话时才显示，纯 CSS 起伏）。 */
+  _buildSpk() {
+    const spk = document.createElement("span");
+    spk.className = "call__spk";
+    for (let i = 0; i < 3; i++) {
+      const bar = document.createElement("i");
+      spk.appendChild(bar);
+    }
+    return spk;
+  }
+
+  /** 一位当事人的正方形砖（可点：让这位现在回答）。 */
+  _buildTile(npc, extraClass) {
     const name = this.names[npc.npc_id] || this._speakName(npc);
 
-    const peer = document.createElement("button");
-    peer.className = "call__peer";
-    peer.dataset.role = npc.npc_id;
-    peer.setAttribute("aria-label", `${name}：点一下让这位先说话`);
+    const tile = document.createElement("div");
+    tile.className = `call__tile ${extraClass}`;
+    tile.dataset.role = npc.npc_id;
 
-    const wrap = document.createElement("span");
-    wrap.className = "call__ring-wrap";
-    for (let i = 0; i < RINGS; i++) {
-      const pulse = document.createElement("span");
-      pulse.className = "call__pulse";
-      wrap.appendChild(pulse);
-    }
-    const avatar = document.createElement("span");
+    const avatar = document.createElement("div");
     avatar.className = "call__avatar";
     if (npc.avatar) {
       const img = document.createElement("img");
@@ -118,160 +136,57 @@ export class CallView {
     initial.className = "call__initial";
     initial.textContent = name.slice(0, 1);
     avatar.appendChild(initial);
-    wrap.appendChild(avatar);
 
-    const label = document.createElement("span");
+    const label = document.createElement("div");
     label.className = "call__name";
     label.textContent = name;
 
-    const bars = this._buildBars();
-    peer.append(wrap, bars, label);
-    peer.addEventListener("click", () => {
+    const sub = document.createElement("div");
+    sub.className = "call__sub";
+    sub.textContent = npc.display_name || "";
+
+    tile.append(avatar, label, sub, this._buildSpk());
+    tile.addEventListener("click", () => {
       if (this.onPick) this.onPick(npc.npc_id);
     });
-
-    this._peers.set(npc.npc_id, { root: peer, bars });
-    return peer;
+    this._tiles.set(npc.npc_id, tile);
+    return tile;
   }
 
-  /** 调解员「我」的圈（不可点 —— 我自己不需要被"点名"）。 */
+  /** 调解员自己这格：居中、宽度减半（和上面一砖等宽），耳机图标代替头像。 */
   _buildMe() {
-    const me = document.createElement("div");
-    me.className = "call__peer call__peer--me";
-    me.dataset.role = "mediator";
+    const tile = document.createElement("div");
+    tile.className = "call__tile call__tile--me";
+    tile.dataset.role = "mediator";
 
-    const wrap = document.createElement("span");
-    wrap.className = "call__ring-wrap";
-    for (let i = 0; i < RINGS; i++) {
-      const pulse = document.createElement("span");
-      pulse.className = "call__pulse";
-      wrap.appendChild(pulse);
-    }
-    const avatar = document.createElement("span");
+    const avatar = document.createElement("div");
     avatar.className = "call__avatar call__avatar--me";
-    const initial = document.createElement("span");
-    initial.className = "call__initial";
-    initial.textContent = "我";
-    avatar.appendChild(initial);
-    wrap.appendChild(avatar);
+    avatar.innerHTML = HEADSET_SVG;
 
-    const label = document.createElement("span");
+    const label = document.createElement("div");
     label.className = "call__name";
-    label.textContent = "调解员";
+    label.textContent = "你";
 
-    const bars = this._buildBars();
-    me.append(wrap, bars, label);
-    this._me = me;
-    this._peers.set("mediator", { root: me, bars });
-    return me;
-  }
+    const sub = document.createElement("div");
+    sub.className = "call__sub";
+    sub.textContent = "调解员";
 
-  _buildBars() {
-    const box = document.createElement("span");
-    box.className = "call__bars";
-    for (let i = 0; i < BARS; i++) {
-      const bar = document.createElement("i");
-      bar.style.height = "2px";
-      box.appendChild(bar);
-    }
-    return box;
-  }
-
-  /**
-   * 只在语音模式可见时才跑电平定时器 —— 文字模式下没必要每 90ms 改一次
-   * 隐藏 DOM 的样式（省电，也不跟 90ms 的节拍抢主线程）。
-   */
-  setVisible(visible) {
-    const want = !!visible;
-    if (want === !!this._ticker) return;
-    if (want) {
-      this._ticker = every(TICK_MS, () => this._tickLevels());
-    } else {
-      clearInterval(this._ticker);
-      this._ticker = null;
-    }
-  }
-
-  /** 当前焦点是谁（和后端 audio_router.active_npc 对齐）。 */
-  setActive(npcId) {
-    this._active = npcId || null;
-    for (const [id, ref] of this._peers) {
-      ref.root.classList.toggle("call__peer--active", id === this._active);
-    }
+    tile.append(avatar, label, sub, this._buildSpk());
+    this._tiles.set("mediator", tile);
+    return tile;
   }
 
   /** 后端说谁在说话（response.created / done 驱动）。传 null 表示没人说。 */
   setSpeaking(npcId) {
-    this._npcSpeaking = npcId || null;
-    this._applySpeaking();
-  }
-
-  /** 麦克风是否开着（= 没被 NPC 说话挡住）。开着时「我」的圈常亮。 */
-  setMicOpen(open) {
-    this._micOpen = !!open;
-    this._me.classList.toggle("call__peer--mic", this._micOpen);
-    this._applySpeaking();
-  }
-
-  /**
-   * 上报某一方的实时电平（0..1）。
-   * key 是 npc_id 或 "mediator"。声音进来时该圈会自动进入「正在说」状态。
-   */
-  setLevel(key, level) {
-    if (!this._peers.has(key)) return;
-    const v = Math.max(0, Math.min(1, Number(level) || 0));
-    this._levels[key] = Math.max(v, (this._levels[key] || 0) * 0.9);
-    this._applySpeaking();
-  }
-
-  // ---------- 谁在说 → 圈上的动态 ----------
-
-  _speakingKey() {
-    if (this._npcSpeaking) return this._npcSpeaking;
-    // 麦克风电平超过阈值也算「我在说」（NPC 说话时 capture 被门控停掉，不会打架）
-    if ((this._levels.mediator || 0) >= 0.08) return "mediator";
-    return null;
-  }
-
-  _applySpeaking() {
-    const speaking = this._speakingKey();
-    this._speaking = speaking;
-    for (const [id, ref] of this._peers) {
-      ref.root.classList.toggle("call__peer--speaking", id === speaking);
-    }
-  }
-
-  /** 每 90ms：电平衰减 + 声波条高度重画（说话中给一点呼吸感，避免静止）。 */
-  _tickLevels() {
-    const speaking = this._speakingKey();
-    this._phase += TICK_MS / 90;
-    for (const [id, ref] of this._peers) {
-      const lvl = Math.max(0, Math.min(1, this._levels[id] || 0));
-      const live = speaking === id;
-      const bars = ref.bars.children;
-      for (let i = 0; i < bars.length; i++) {
-        const w = BAR_WEIGHTS[i] || 0.6;
-        let amp;
-        if (live) {
-          // 说话中：真实电平为主，叠一点呼吸（电平为 0 时也还在动）
-          const breath = 0.22 + 0.16 * Math.sin(this._phase * 0.9 + i * 0.7);
-          amp = Math.max(lvl, breath);
-        } else {
-          amp = lvl * 0.5;
-        }
-        const px = 2 + amp * w * 16;
-        bars[i].style.height = `${px.toFixed(1)}px`;
-      }
-    }
-    for (const id of Object.keys(this._levels)) {
-      const next = this._levels[id] * LEVEL_DECAY;
-      this._levels[id] = next < 0.01 ? 0 : next;
+    this._speaking = npcId || null;
+    for (const [id, tile] of this._tiles) {
+      tile.classList.toggle("call__tile--speaking", id === this._speaking);
     }
   }
 
   /** 底部一句状态提示，覆盖默认文案。传空则回到默认。 */
   setHint(text) {
-    this._hint.textContent = text || "直接说话，系统自动分配给合适的一方";
+    this._hint.textContent = text || DEFAULT_HINT;
   }
 
   // ---------- 通话计时 ----------
@@ -300,10 +215,8 @@ export class CallView {
     this._time.textContent = `${m}:${s}`;
   }
 
-  /** 离开页面 / 结束训练时收尾。 */
+  /** 离开页面 / 挂断时收尾。 */
   dispose() {
     this.stopClock();
-    if (this._ticker) clearInterval(this._ticker);
-    this._ticker = null;
   }
 }

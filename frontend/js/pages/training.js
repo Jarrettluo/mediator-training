@@ -1,15 +1,15 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.28-20261227";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.28-20261227";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.28-20261227";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.28-20261227";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.28-20261227";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.28-20261227";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.28-20261227";
-import { CallView } from "../components/call-view.js?v=v0.0.28-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.28-20261227";
-import { ScreenLock } from "../screen-lock.js?v=v0.0.28-20261227";
-import { toast } from "../ui.js?v=v0.0.28-20261227";
+import { TrainingWS } from "../ws.js?v=v0.0.29-20261227";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.29-20261227";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.29-20261227";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.29-20261227";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.29-20261227";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.29-20261227";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.29-20261227";
+import { CallView } from "../components/call-view.js?v=v0.0.29-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.29-20261227";
+import { ScreenLock } from "../screen-lock.js?v=v0.0.29-20261227";
+import { toast } from "../ui.js?v=v0.0.29-20261227";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
@@ -141,7 +141,6 @@ function updateGate() {
     if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
     capture.setPaused(true);
     micBar.setPaused(true);
-    if (callView) callView.setMicOpen(false);
     refreshCallHint();
     return;
   }
@@ -152,7 +151,6 @@ function updateGate() {
     if (npcSpeaking || player.isPlaying) return updateGate();
     capture.setPaused(false);
     micBar.setPaused(false);
-    if (callView) callView.setMicOpen(true);
     refreshCallHint();
     debugLog("mic resumed (NPC idle)");
   }, RESUME_DELAY_MS);
@@ -237,10 +235,15 @@ function buildCallView() {
       debugLog(`call pick ${npcId}`);
       ws.send({ type: "activate_npc", npc: npcId });
     },
+    // 红色挂断：直接切回文字形态继续这场对话（不弹二次确认）
+    onHangup: () => {
+      debugLog("hangup → text");
+      applyMode("text", { persist: false });
+    },
   });
   document.getElementById("call-host").replaceWith(callView.element);
-  callView.setActive(state.active);
-  callView.setMicOpen(!capture.isPaused);
+  callView.setSpeaking(npcSpeaking ? state.active : null);
+  refreshCallHint();
 }
 
 /** 切换主界面形态：文字 ⇄ 语音。只换渲染，不动 WS/音频，随时可来回切。 */
@@ -257,12 +260,9 @@ function applyMode(mode, { persist = true } = {}) {
     btn.classList.toggle("mode-toggle__btn--on", on);
     btn.setAttribute("aria-selected", on ? "true" : "false");
   }
-  if (callView) callView.setVisible(next === "call");
   if (next === "call") {
     if (callView) {
-      callView.setActive(state.active);
       callView.setSpeaking(npcSpeaking ? state.active : null);
-      callView.setMicOpen(!capture.isPaused);
       refreshCallHint();
       if (started) callView.startClock();
     }
@@ -330,7 +330,6 @@ function selectNpc(npcId) {
 
   const npc = npcs.find((n) => n.npc_id === npcId);
   micBar.setActive(npcId, npc ? speakName(npc) : "");
-  if (callView) callView.setActive(npcId);
   refreshHead();
 }
 
@@ -436,8 +435,6 @@ function bindWSHandlers() {
     if (msg.npc !== state.active) return; // 后端已过滤，这里兜底
     bubbles.addPlaceholder(msg.npc);
     player.playAudio(msg.data);
-    // 语音模式：用真实音频电平驱动那个圈的声波条
-    if (callView && state.mode === "call") callView.setLevel(msg.npc, pcmRmsLevel(msg.data));
     updateGate();
   });
 
@@ -621,30 +618,6 @@ function showPermissionOverlay(msg, hint = "请在浏览器设置中允许麦克
   document.body.appendChild($overlay);
 }
 
-/**
- * base64 PCM16（16bit 单声道）→ 0..1 的响度，给通话视图的声波条用。
- * 说话时 RMS 大约 0.02~0.15（归一化后），乘个增益映射到 0..1 看着才有起伏。
- */
-function pcmRmsLevel(b64) {
-  try {
-    const bin = atob(b64);
-    const n = bin.length >> 1;
-    if (!n) return 0;
-    let sum = 0;
-    for (let i = 0; i < n; i++) {
-      const lo = bin.charCodeAt(i * 2);
-      const hi = bin.charCodeAt(i * 2 + 1);
-      const s = (hi << 8) | lo;
-      const v = (s >= 0x8000 ? s - 0x10000 : s) / 32768;
-      sum += v * v;
-    }
-    const rms = Math.sqrt(sum / n);
-    return Math.min(1, rms * 4);
-  } catch (_) {
-    return 0;
-  }
-}
-
 function pcmBytesToBase64(uint8Array) {
   let binary = "";
   for (let i = 0; i < uint8Array.length; i++) {
@@ -689,7 +662,6 @@ function detectPlatform(ua) {
 /** 调解员麦克风电平统计：攒够 60s 上报一次（弱麦/异常静音排查）。 */
 function onMicRms(rms) {
   const v = Number.isFinite(rms) ? rms : 0;
-  if (callView && state.mode === "call") callView.setLevel("mediator", Math.min(1, v * 6));
   if (!micStats.lastSent) micStats.lastSent = Date.now();
   micStats.count += 1;
   micStats.sum += v;

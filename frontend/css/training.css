@@ -411,87 +411,85 @@
 .session-missing__home:hover { background: var(--color-primary-bright); }
 .session-missing__home:active { transform: scale(0.97); }
 
-/* --- 语音通话视图（「只听话」形态，与文字气泡互斥显示） --- */
+/* --- 语音通话视图（「只听话」形态，与文字气泡互斥显示） ---
+   上 2 下 1 三块正方形砖：左右贴屏幕边（外面不留边）、共用 1px 线、无圆角；
+   「你」在正中（宽 = 上面一砖的一半宽）。顶栏与砖之间放通话计时，
+   下面一块空档里沉底放「说话提示 + 红色挂断」。
+   注：--call-line / --call-hangup / --call-live 是这一形态专用值，只在 .call 作用域里。 */
 .call {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-8);
-  padding: 0 var(--space-4) var(--space-4);
+  --call-line: #E0E3E9;
+  --call-hangup: #E8544D;
+  --call-live: #F6FBFF;
+  --call-wave: #0E9F55;
 }
+
+/* 通话计时（顶栏与砖之间） */
 .call__clock {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--text-muted);
+  justify-content: center;
+  gap: 7px;
+  margin-top: 16px;
+  font-size: var(--text-md);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
-.call__clock-dot {
-  width: 8px;
-  height: 8px;
+.call__dot {
+  width: 7px;
+  height: 7px;
   border-radius: var(--radius-full);
   background: var(--color-success);
   animation: breathe 1.8s ease-in-out infinite;
 }
 
-/* 三个圈：左当事人 · 中调解员 · 右当事人（一行排开，三角形对称） */
-.call__stage {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-4);
-  width: 100%;
+/* 三块砖：上二下一 */
+.call__grid {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 16px;
 }
-.call__peer {
-  flex: 1 1 0;
-  min-width: 0;
+.call__tile {
+  position: relative;
+  /* 必须是正方形：320 宽小屏也不会被压成竖条 */
+  aspect-ratio: 1 / 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  background: none;
-  padding: 0;
-  border: 0;
-  font: inherit;
-  color: inherit;
+  justify-content: center;
+  gap: 7px;
+  background: var(--bg-card);
+  border-top: 1px solid var(--call-line);
+  border-bottom: 1px solid var(--call-line);
+  transition: background 0.18s;
 }
-.call__ring-wrap {
-  position: relative;
-  width: min(96px, 25vw);
-  height: min(96px, 25vw);
-  display: grid;
-  place-items: center;
-}
-.call__pulse {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-full);
-  border: 2px solid var(--color-primary);
-  opacity: 0;
-  pointer-events: none;
-}
-.call__peer--speaking .call__pulse { animation: call-pulse 1.8s ease-out infinite; }
-.call__peer--speaking .call__pulse:nth-child(2) { animation-delay: 0.9s; }
-.call__peer--speaking .call__pulse:nth-child(3) { animation-delay: 0.45s; }
-@keyframes call-pulse {
-  0% { opacity: 0.45; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.34); }
+/* 中间那道竖线只画在左上那砖上（画在两块上会变 2px 粗） */
+.call__tile--tl { border-right: 1px solid var(--call-line); }
+.call__tile--me {
+  grid-column: 1 / -1;
+  width: 50%;
+  justify-self: center;
+  border-left: 1px solid var(--call-line);
+  border-right: 1px solid var(--call-line);
+  border-top: 0;
 }
 
 .call__avatar {
   position: relative;
-  width: 100%;
-  height: 100%;
+  width: clamp(56px, 26vw, 92px);
+  aspect-ratio: 1 / 1;
   border-radius: var(--radius-full);
   background: var(--bg-secondary);
+  box-shadow: inset 0 0 0 1px rgba(17, 18, 20, 0.10);
   overflow: hidden;
   display: grid;
   place-items: center;
-  transition: transform 0.24s cubic-bezier(0.34, 1.3, 0.64, 1), box-shadow 0.24s;
+  transition: transform 0.24s cubic-bezier(0.34, 1.3, 0.64, 1);
 }
 .call__avatar img { width: 100%; height: 100%; object-fit: cover; }
 .call__avatar:has(img:not([hidden])) .call__initial { display: none; }
@@ -505,50 +503,108 @@
   font-weight: 600;
   color: var(--text-secondary);
 }
-/* 「我」的圈：浅蓝底，跟两位当事人区分开 */
-.call__avatar--me { background: var(--color-primary-soft); }
-.call__avatar--me .call__initial { color: var(--color-primary-ink); }
-
-/* 谁在说：圈微微放大 + 外发光；名字变主色；未说的那位压暗一点 */
-.call__peer--speaking .call__avatar {
-  transform: scale(1.08);
-  box-shadow: 0 0 0 3px var(--color-primary-soft);
+/* 「你」这端：浅蓝底 + 耳机线稿（不放头像，一眼看出是主持者这一端） */
+.call__avatar--me {
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 1px rgba(34, 95, 255, 0.24);
 }
-.call__peer--speaking .call__name { color: var(--role-700); }
-.call__peer:not(.call__peer--speaking) .call__avatar { opacity: 0.72; }
-.call__peer--mic .call__avatar { opacity: 1; }
-
-/* 圈下的声波条：高度由真实电平和说话状态每 90ms 重画。
-   放在正常流里（圈 → 条 → 名字），别用绝对定位压名字。 */
-.call__bars {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 3px;
-  height: 18px;
-  margin-top: var(--space-2);
+.call__glyph {
+  width: 32%;
+  height: 32%;
+  stroke: var(--color-primary);
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.call__bars i {
-  width: 3px;
-  border-radius: 2px;
-  background: var(--role-500);
-  opacity: 0.25;
-  transition: opacity 0.18s, height 0.09s linear;
-}
-.call__peer--speaking .call__bars i { opacity: 0.95; }
 
 .call__name {
-  margin-top: var(--space-1);
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1.15;
   color: var(--text-primary);
   transition: color 0.18s;
 }
-.call__hint {
-  font-size: var(--text-xs);
+.call__sub {
+  font-size: var(--text-2xs);
+  line-height: 1;
   color: var(--text-muted);
+}
+
+/* 轮到谁说话：整格泛蓝、头像放大、名字变主色、右下角三根绿线起伏 */
+.call__tile--speaking { background: var(--call-live); }
+.call__tile--speaking .call__avatar { transform: scale(1.06); }
+.call__tile--speaking .call__name { color: var(--color-primary-ink); }
+
+.call__spk {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+}
+.call__tile--speaking .call__spk { display: flex; }
+.call__spk i {
+  display: block;
+  width: 3px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--call-wave);
+  animation: call-wave 1.1s ease-in-out infinite;
+}
+.call__spk i:nth-child(1) { animation-delay: 0s; }
+.call__spk i:nth-child(2) { animation-delay: 0.16s; }
+.call__spk i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes call-wave {
+  0%, 100% { height: 7px; opacity: 0.6; }
+  50% { height: 20px; opacity: 1; }
+}
+
+/* 下半区：提示 + 挂断成组沉底（中间空档留白，不再分居两头） */
+.call__lower {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 16px 22px calc(44px + env(safe-area-inset-bottom, 0px));
+}
+.call__hint {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
   text-align: center;
   min-height: 18px;
+  max-width: 330px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.call__hangwrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.call__hangup {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  border: 0;
+  background: var(--call-hangup);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgba(229, 72, 77, 0.30);
+  transition: background 0.16s, transform 0.1s;
+}
+.call__hangup:active { background: #C7353A; transform: scale(0.96); }
+.call__hangup svg { width: 24px; height: 24px; fill: #fff; }
+.call__hanglabel {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
 }
 
 /* --- 两种形态互斥显示：文字模式只留气泡流，语音模式只留通话视图 --- */
