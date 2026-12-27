@@ -1,17 +1,31 @@
 // 训练主屏：状态机 + WS 分流 + 半双工门控
-import { TrainingWS } from "../ws.js?v=v0.0.24-20261227";
-import { AudioCapture } from "../audio-capture.js?v=v0.0.24-20261227";
-import { AudioPlayer } from "../audio-player.js?v=v0.0.24-20261227";
-import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.24-20261227";
-import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.24-20261227";
-import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.24-20261227";
-import { ExitModal } from "../components/exit-modal.js?v=v0.0.24-20261227";
-import { ensureAuthed } from "../auth-guard.js?v=v0.0.24-20261227";
-import { ScreenLock } from "../screen-lock.js?v=v0.0.24-20261227";
-import { toast } from "../ui.js?v=v0.0.24-20261227";
+import { TrainingWS } from "../ws.js?v=v0.0.25-20261227";
+import { AudioCapture } from "../audio-capture.js?v=v0.0.25-20261227";
+import { AudioPlayer } from "../audio-player.js?v=v0.0.25-20261227";
+import { RoleSwitcher } from "../components/role-switcher.js?v=v0.0.25-20261227";
+import { ChatBubbles } from "../components/chat-bubbles.js?v=v0.0.25-20261227";
+import { MicStatusBar } from "../components/mic-status-bar.js?v=v0.0.25-20261227";
+import { ExitModal } from "../components/exit-modal.js?v=v0.0.25-20261227";
+import { CallView } from "../components/call-view.js?v=v0.0.25-20261227";
+import { ensureAuthed } from "../auth-guard.js?v=v0.0.25-20261227";
+import { ScreenLock } from "../screen-lock.js?v=v0.0.25-20261227";
+import { toast } from "../ui.js?v=v0.0.25-20261227";
 
 const $app = document.getElementById("app");
 const sessionId = new URLSearchParams(window.location.search).get("session_id");
+
+// 主界面形态：文字气泡 / 语音通话。记住上次选择，换设备/清缓存则回到文字模式。
+const MODE_KEY = "mediation.training.mode";
+function readMode() {
+  try {
+    return localStorage.getItem(MODE_KEY) === "call" ? "call" : "text";
+  } catch (_) {
+    return "text";
+  }
+}
+function saveMode(mode) {
+  try { localStorage.setItem(MODE_KEY, mode); } catch (_) { /* 隐私模式禁写，忽略 */ }
+}
 
 if (!sessionId) {
   $app.innerHTML = `
@@ -31,6 +45,9 @@ const state = {
   // 自动路由：调解员说完一句，后端判「该谁说」并自动切人。
   // 此时标签不再“点一下就切人”，而是视觉跟随 + 点击=让这位现在回答。
   autoRoute: false,
+  // 主界面形态：text = 气泡文字流（默认）；call = 语音通话形态（只看头像+听声音）。
+  // 纯渲染切换，不动 WS 与音频：中途来回切不丢任何东西。
+  mode: readMode(),
 };
 
 const ws = new TrainingWS(sessionId);
@@ -39,6 +56,7 @@ const player = new AudioPlayer();
 const screenLock = new ScreenLock();
 let switcher = null;
 let bubbles = null;
+let callView = null;
 let micBar = null;
 let exitModal = null;
 let npcs = [];
@@ -53,6 +71,7 @@ let leaving = false;       // 已决定离开本页,防多次跳转
 let tornDown = false;      // teardown 幂等
 let micStats = { count: 0, sum: 0, max: 0, lastSent: 0 };  // 麦克风 rms 统计（诊断上报）
 let _lastGate = null;      // updateGate 上次的判定（只用于日志去重）
+let started = false;       // 麦克风已启动（「开始谈话」点过）——通话计时只在这之后走
 
 const RESUME_DELAY_MS = 500;
 
@@ -60,6 +79,8 @@ const RESUME_DELAY_MS = 500;
 window.__trainingDebug = () => ({
   active: state.active,
   autoRoute: state.autoRoute,
+  mode: state.mode,
+  callSpeaking: callView ? callView._speaking : null,
   npcSpeaking,
   playing: player.isPlaying,
   paused: capture.isPaused,
@@ -82,6 +103,7 @@ function teardown() {
   if (npcErrorTimer) { clearTimeout(npcErrorTimer); npcErrorTimer = null; }
   if (disconnectTimer) { clearTimeout(disconnectTimer); disconnectTimer = null; }
   if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
+  try { if (callView) callView.dispose(); } catch (e) { console.error("[teardown] callView.dispose:", e); }
   try { screenLock.stop(); } catch (e) { console.error("[teardown] screenLock.stop:", e); }
   try { capture.stop(); } catch (e) { console.error("[teardown] capture.stop:", e); }
   try { player.close(); } catch (e) { console.error("[teardown] player.close:", e); }
@@ -119,6 +141,8 @@ function updateGate() {
     if (resumeTimer) { clearTimeout(resumeTimer); resumeTimer = null; }
     capture.setPaused(true);
     micBar.setPaused(true);
+    if (callView) callView.setMicOpen(false);
+    refreshCallHint();
     return;
   }
   // 播放刚排空，再等一小段避开余音，然后自动恢复上传
@@ -128,6 +152,8 @@ function updateGate() {
     if (npcSpeaking || player.isPlaying) return updateGate();
     capture.setPaused(false);
     micBar.setPaused(false);
+    if (callView) callView.setMicOpen(true);
+    refreshCallHint();
     debugLog("mic resumed (NPC idle)");
   }, RESUME_DELAY_MS);
 }
@@ -139,13 +165,20 @@ function renderShell() {
     <div class="training-app">
       <div class="topbar">
         <span class="topbar__title" id="case-title">加载中…</span>
-        <button class="topbar__exit" id="exit-btn" aria-label="结束训练">结束</button>
+        <div class="topbar__actions">
+          <div class="mode-toggle" id="mode-toggle" role="tablist" aria-label="对话形态">
+            <button class="mode-toggle__btn" data-mode="text" role="tab">文字</button>
+            <button class="mode-toggle__btn" data-mode="call" role="tab">语音</button>
+          </div>
+          <button class="topbar__exit" id="exit-btn" aria-label="结束训练">结束</button>
+        </div>
       </div>
       <div id="switcher-host"></div>
-      <main class="chat-area">
+      <main class="chat-area" id="chat-area">
         <div class="chat-area__head" id="chat-head">正在连接…</div>
         <div id="chat-host"></div>
       </main>
+      <div id="call-host" hidden></div>
       <div id="mic-host"></div>
     </div>
   `;
@@ -165,6 +198,8 @@ function initComponents() {
   });
   document.body.appendChild(exitModal.element);
 
+  bindModeToggle();
+
   player.setOnAudioCut(() => bubbles.clearLastPlaceholder());
   player.onIdle = () => updateGate();
 
@@ -178,6 +213,73 @@ function initComponents() {
       debugLog(`worklet frames=${info.frames} rms=${(info.rms ?? 0).toFixed(5)}`);
     }
   };
+}
+
+/**
+ * 通话页底部那行小字：语音模式下 .mic-bar 整条隐藏了，状态得有人交代。
+ * 对方在说 → 提示；我方在说 → 实时回显；都没有 → 默认引导语。
+ */
+function refreshCallHint() {
+  if (!callView) return;
+  if (npcSpeaking || player.isPlaying) { callView.setHint("对方正在说话…"); return; }
+  callView.setHint(asrText ? asrText : "");
+}
+
+/** 建语音通话视图（等 session_started 拿到 npcs 之后才建）。 */
+function buildCallView() {
+  const names = {};
+  for (const n of npcs) names[n.npc_id] = speakName(n);
+  callView = new CallView({
+    npcs,
+    names,
+    onPick: (npcId) => {
+      // 和点顶部标签等价：自动路由下发 activate_npc 让这位先答
+      debugLog(`call pick ${npcId}`);
+      ws.send({ type: "activate_npc", npc: npcId });
+    },
+  });
+  document.getElementById("call-host").replaceWith(callView.element);
+  callView.setActive(state.active);
+  callView.setMicOpen(!capture.isPaused);
+}
+
+/** 切换主界面形态：文字 ⇄ 语音。只换渲染，不动 WS/音频，随时可来回切。 */
+function applyMode(mode, { persist = true } = {}) {
+  const next = mode === "call" ? "call" : "text";
+  state.mode = next;
+  if (persist) saveMode(next);
+  const app = document.querySelector(".training-app");
+  if (app) app.dataset.mode = next;
+  const callHost = document.getElementById("call-host");
+  if (callHost) callHost.hidden = next !== "call";
+  for (const btn of document.querySelectorAll(".mode-toggle__btn")) {
+    const on = btn.dataset.mode === next;
+    btn.classList.toggle("mode-toggle__btn--on", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  }
+  if (next === "call") {
+    if (callView) {
+      callView.setActive(state.active);
+      callView.setSpeaking(npcSpeaking ? state.active : null);
+      callView.setMicOpen(!capture.isPaused);
+      refreshCallHint();
+      if (started) callView.startClock();
+    }
+  } else if (callView) {
+    callView.stopClock();
+  }
+  debugLog(`mode → ${next}`);
+}
+
+function bindModeToggle() {
+  const toggle = document.getElementById("mode-toggle");
+  if (!toggle) return;
+  for (const btn of toggle.querySelectorAll(".mode-toggle__btn")) {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.mode !== state.mode) applyMode(btn.dataset.mode);
+    });
+  }
+  applyMode(state.mode, { persist: false });
 }
 
 function buildSwitcher() {
@@ -227,6 +329,7 @@ function selectNpc(npcId) {
 
   const npc = npcs.find((n) => n.npc_id === npcId);
   micBar.setActive(npcId, npc ? speakName(npc) : "");
+  if (callView) callView.setActive(npcId);
   refreshHead();
 }
 
@@ -272,9 +375,13 @@ function bindWSHandlers() {
         bubbles.setMerged(true);
         micBar.setAutoRoute(true);
         selectNpc(npcs[0].npc_id);
+        buildCallView();
+        applyMode(state.mode, { persist: false });
         player.setMuted(false);
       } else {
         activateNpc(npcs[0].npc_id);
+        buildCallView();
+        applyMode(state.mode, { persist: false });
       }
       showStartOverlay();
     } else {
@@ -291,6 +398,7 @@ function bindWSHandlers() {
     debugLog(`npc_activated ${msg.npc}`);
     // 自动路由：后端选定人选后会先发 npc_activated，界面跟着切
     if (state.autoRoute) followNpc(msg.npc, { cutAudio: false });
+    else if (msg.npc !== state.active) selectNpc(msg.npc);
     player.setMuted(false);
     updateGate();
   });
@@ -308,6 +416,8 @@ function bindWSHandlers() {
   ws.on("npc_response_started", (msg) => {
     if (msg.npc !== state.active) return;
     npcSpeaking = true;
+    if (callView) callView.setSpeaking(msg.npc);
+    refreshCallHint();
     refreshHead();
     updateGate();
   });
@@ -315,6 +425,8 @@ function bindWSHandlers() {
   ws.on("npc_response_done", (msg) => {
     if (msg.npc !== state.active) return;
     npcSpeaking = false;
+    if (callView) callView.setSpeaking(null);
+    refreshCallHint();
     refreshHead();
     updateGate();
   });
@@ -348,6 +460,8 @@ function bindWSHandlers() {
       // 手动模式（qwen-audio）给的是增量 delta，两者都要兼容。
       asrText = typeof msg.text === "string" ? msg.text : asrText + (msg.delta || "");
       micBar.setEcho(asrText);
+      // 语音模式下麦克风回显条整条隐藏，把这句话挪到通话页那行小字上
+      refreshCallHint();
       return;
     }
     // NPC 的流式字幕：只有当前标签才渲染（未读的那句听不到，也不该逐字出现）。
@@ -391,6 +505,7 @@ function onMessage(pocket, speaker, text, round) {
   if (speaker === "mediator") {
     // 调解员的气泡不进任何标签的预览 —— 预览展示的是"这个角色最后说了什么"。
     micBar.setEchoIdle();
+    refreshCallHint();
     return;
   }
 
@@ -471,12 +586,14 @@ function showStartOverlay() {
       // capture.start() 的第一段是同步的（建 context + resume），
       // 所以这里必须在 await 之前就进入它 —— 不能先 await 别的东西。
       await capture.start();
+      started = true;
       debugLog(`capture started @${capture.sampleRate}Hz`);
       // 训练全程语音对话、用户不碰屏幕；不锁的话手机熄屏会把音频与麦克风一起停掉
       // （iOS 尤其明显）。不支持 Wake Lock 的浏览器静默降级。
       screenLock.start().then((ok) => debugLog(`screen lock ${ok ? "on" : "unsupported"}`));
       sendClientInfo();
       overlay.remove();
+      if (callView && state.mode === "call") callView.startClock();
       updateGate();
     } catch (err) {
       overlay.remove();
